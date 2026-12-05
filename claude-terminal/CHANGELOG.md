@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.6.1
+
+### 🛠️ Improvement - Runs Next to Claude Terminal Pro
+- **New name, sidebar entry and icon**: the add-on is now **Claude + Copilot Terminal**, shown in the sidebar as **Claude + Copilot** with a robot icon, so it can be installed next to the original Claude Terminal Pro without two identical entries. The repository is listed as "Claude + Copilot Terminal for Home Assistant" and points at `herszcik/claude-code-ha-plus-copilot`. The slug is unchanged; Home Assistant already keeps the two add-ons apart by repository
+- **Each installed copy has its own login notification**: the Claude login link was always posted as the `claude_login_url` notification, so with both add-ons installed, starting one dismissed the other's link, and a new link replaced the other's. The ID now includes the add-on's container hostname, which the Supervisor makes unique per installed add-on
+  - A login notification posted by an earlier version is not cleared automatically; dismiss it by hand if one is left
+- New DOCS section "Running Next to Claude Terminal Pro": what each add-on keeps separately and what they share (`/config`, the Changes tab's git repository, memory)
+
 ## 2.6.0
 
 ### ✨ New Feature - GitHub Copilot CLI

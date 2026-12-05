@@ -1,10 +1,12 @@
 <div align="center">
 
-<img src="claude-terminal/logo.png" alt="Claude Terminal Pro" width="120" />
+<img src="claude-terminal/logo.png" alt="Claude + Copilot Terminal" width="120" />
 
-# Claude Terminal Pro for Home Assistant
+# Claude + Copilot Terminal for Home Assistant
 
-**Claude Code inside your Home Assistant sidebar.** A browser terminal with the tools you need for HA work, a session that survives restarts, and a side panel to see, check and undo what Claude changed.
+**Claude Code and GitHub Copilot CLI inside your Home Assistant sidebar.** A browser terminal with the tools you need for HA work, a session that survives restarts, and a side panel to see, check and undo what Claude changed.
+
+> A fork of [ESJavadex/claude-code-ha](https://github.com/ESJavadex/claude-code-ha) (Claude Terminal Pro) that adds GitHub Copilot CLI. It has its own name, sidebar entry and data, so it can be installed next to Claude Terminal Pro. The badges below show the original project.
 
 [![Add-on version](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FESJavadex%2Fclaude-code-ha%2Fmain%2Fclaude-terminal%2Fconfig.yaml&query=%24.version&label=add-on&color=1f6feb)](claude-terminal/CHANGELOG.md)
 [![Latest release](https://img.shields.io/github/v/release/ESJavadex/claude-code-ha?label=release&color=1f6feb)](https://github.com/ESJavadex/claude-code-ha/releases)
@@ -12,7 +14,7 @@
 [![Architectures](https://img.shields.io/badge/arch-amd64%20%7C%20aarch64-8957e5)](#architecture-support)
 [![Stars](https://img.shields.io/github/stars/ESJavadex/claude-code-ha?style=flat&color=e3b341)](https://github.com/ESJavadex/claude-code-ha/stargazers)
 
-[![Open your Home Assistant instance and show the add add-on repository dialog with a specific repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fesjavadex%2Fclaude-code-ha)
+[![Open your Home Assistant instance and show the add add-on repository dialog with a specific repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fherszcik%2Fclaude-code-ha-plus-copilot)
 
 **[📖 Documentation](claude-terminal/DOCS.md)** · **[Changelog](claude-terminal/CHANGELOG.md)** · **[Development guide](DEVELOPMENT.md)**
 
@@ -44,9 +46,9 @@ You need a Claude subscription that includes Claude Code, or an Anthropic Consol
 account with API billing. Claude Code isn't included in the free Claude plan. See
 [Claude Code account requirements](https://code.claude.com/docs/en/quickstart).
 
-1. Click the button above, or go to **Settings → Add-ons → Add-on Store → ⋮ → Repositories** and add `https://github.com/esjavadex/claude-code-ha`
-2. Install **Claude Terminal Pro** and start it
-3. Open **Claude Terminal Pro** from the sidebar and log in to Claude when asked
+1. Click the button above, or go to **Settings → Add-ons → Add-on Store → ⋮ → Repositories** and add `https://github.com/herszcik/claude-code-ha-plus-copilot`
+2. Install **Claude + Copilot Terminal** and start it
+3. Open **Claude + Copilot** from the sidebar and log in to Claude (or to Copilot with `/login`) when asked
 
 Claude's login link also shows up as a Home Assistant notification (and in the Companion app), so you can open it with one tap. With a Claude plan, no API key is needed.
 

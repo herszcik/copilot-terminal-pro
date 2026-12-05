@@ -13,7 +13,16 @@
 # @heman22union). Started once from run.sh; cheap when idle, since it only
 # polls a local tmux pane.
 
-NOTIFICATION_ID="claude_login_url"
+# The Supervisor names each installed add-on's container after its repository
+# hash and slug, so an ID built from it lets two copies of this add-on (e.g.
+# Claude Terminal Pro and this fork) run side by side without dismissing or
+# replacing each other's login link.
+default_notification_id() {
+    local host="${1//[^A-Za-z0-9]/_}"
+    echo "claude_login_url${host:+_$host}"
+}
+
+NOTIFICATION_ID="${LOGIN_WATCHER_NOTIFICATION_ID:-$(default_notification_id "${HOSTNAME:-}")}"
 POLL_INTERVAL="${LOGIN_WATCHER_POLL_INTERVAL:-3}"
 SUPERVISOR_URL="${LOGIN_WATCHER_SUPERVISOR_URL:-http://supervisor}"
 
@@ -92,7 +101,7 @@ notify() {
     local url="$1"
     call_service create "$(jq -n --arg url "$url" --arg id "$NOTIFICATION_ID" '{
         title: "Claude Code login",
-        message: ("[Click here to authorize Claude Code](" + $url + ")\n\nThen paste the code it shows into the Claude Terminal Pro terminal.\n\nIf the link does not open, copy it instead:\n" + $url),
+        message: ("[Click here to authorize Claude Code](" + $url + ")\n\nThen paste the code it shows into the Claude + Copilot Terminal terminal.\n\nIf the link does not open, copy it instead:\n" + $url),
         notification_id: $id
     }')"
 }

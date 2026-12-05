@@ -1,7 +1,7 @@
 ---
-name: "Claude Terminal Pro"
-description: "Enhanced terminal interface for Anthropic's Claude Code CLI and GitHub Copilot CLI with persistent auth, package management, and image paste support. Fork of heytcass/home-assistant-addons"
-version: "2.6.0"
+name: "Claude + Copilot Terminal"
+description: "Terminal for Anthropic's Claude Code CLI and GitHub Copilot CLI with persistent auth, package management, and image paste support. Fork of ESJavadex/claude-code-ha; can be installed next to Claude Terminal Pro"
+version: "2.6.1"
 slug: "claude_terminal_pro"
 init: false
 
@@ -11,7 +11,7 @@ arch:
   - amd64
 
 # External resources
-url: "https://github.com/esjavadex/claude-code-ha"
+url: "https://github.com/herszcik/claude-code-ha-plus-copilot"
 
 # Web interface configuration
 ingress: true
@@ -22,8 +22,10 @@ ingress_port: 7680
 # Streamed bodies arrive chunked (no Content-Length); multer and
 # express.raw both count bytes as they arrive and enforce their own limits.
 ingress_stream: true
-panel_icon: mdi:code-braces-box
-panel_title: "Claude Terminal Pro"
+# Name, title and icon differ from the original Claude Terminal Pro, so both
+# can be installed side by side without two identical sidebar entries.
+panel_icon: mdi:robot-outline
+panel_title: "Claude + Copilot"
 panel_admin: true
 
 # Port configuration

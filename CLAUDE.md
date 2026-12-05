@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This repository contains Home Assistant add-ons, specifically the **Claude Terminal Pro** add-on which provides a web-based terminal interface with Claude Code CLI pre-installed and persistent package management. The add-on allows Home Assistant users to access Claude AI capabilities directly from their dashboard.
+This repository contains Home Assistant add-ons, specifically the **Claude + Copilot Terminal** add-on (a fork of Claude Terminal Pro) which provides a web-based terminal interface with Claude Code CLI and GitHub Copilot CLI pre-installed and persistent package management. The add-on allows Home Assistant users to access Claude AI capabilities directly from their dashboard.
 
-**Fork Attribution:** This is an enhanced fork of [heytcass/home-assistant-addons](https://github.com/heytcass/home-assistant-addons) by Tom Cassady, maintained by Javier Santos ([@esjavadex](https://github.com/esjavadex)). The fork adds persistent package management, auto-install configuration, and enhanced documentation.
+**Fork Attribution:** This is a fork of [ESJavadex/claude-code-ha](https://github.com/ESJavadex/claude-code-ha) (Claude Terminal Pro, maintained by Javier Santos, [@esjavadex](https://github.com/esjavadex)) that adds GitHub Copilot CLI; that project is itself an enhanced fork of [heytcass/home-assistant-addons](https://github.com/heytcass/home-assistant-addons) by Tom Cassady. This fork keeps the slug `claude_terminal_pro` but has its own name, panel title and icon, and the login notification ID includes the container hostname, so it can run next to the original add-on.
 
 ## Development Environment
 

@@ -1,4 +1,4 @@
-# Claude Terminal Pro for Home Assistant
+# Claude + Copilot Terminal for Home Assistant
 
 Claude Code inside your Home Assistant sidebar: a browser terminal with the tools you need for HA work, a session that survives restarts, and a side panel to see, check and undo what Claude changed.
 
@@ -6,9 +6,9 @@ Claude Code inside your Home Assistant sidebar: a browser terminal with the tool
 
 *Claude Terminal Pro running in Home Assistant*
 
-> **Fork Attribution:** This is an enhanced fork of [heytcass/home-assistant-addons](https://github.com/heytcass/home-assistant-addons) by Tom Cassady, maintained by Javier Santos ([@esjavadex](https://github.com/esjavadex)).
+> **Fork Attribution:** This is a fork of [ESJavadex/claude-code-ha](https://github.com/ESJavadex/claude-code-ha) (Claude Terminal Pro, maintained by Javier Santos, [@esjavadex](https://github.com/esjavadex)) that adds GitHub Copilot CLI. Claude Terminal Pro is itself an enhanced fork of [heytcass/home-assistant-addons](https://github.com/heytcass/home-assistant-addons) by Tom Cassady. Both add-ons can be installed side by side.
 
-📖 **Full documentation:** every option, the panel's features, security and troubleshooting. In Home Assistant, open the **Documentation** tab at the top of this page; on GitHub, see [DOCS.md](https://github.com/ESJavadex/claude-code-ha/blob/main/claude-terminal/DOCS.md).
+📖 **Full documentation:** every option, the panel's features, security and troubleshooting. In Home Assistant, open the **Documentation** tab at the top of this page; on GitHub, see [DOCS.md](https://github.com/herszcik/claude-code-ha-plus-copilot/blob/main/claude-terminal/DOCS.md).
 
 ## Features
 
@@ -45,9 +45,9 @@ You need a Claude subscription that includes Claude Code, or an Anthropic Consol
 account with API billing. Claude Code isn't included in the free Claude plan. See
 [Claude Code account requirements](https://code.claude.com/docs/en/quickstart).
 
-1. Go to **Settings → Add-ons → Add-on Store → ⋮ → Repositories** and add `https://github.com/esjavadex/claude-code-ha`
-2. Install **Claude Terminal Pro** and start it
-3. Open **Claude Terminal Pro** from the sidebar and log in to Claude when asked
+1. Go to **Settings → Add-ons → Add-on Store → ⋮ → Repositories** and add `https://github.com/herszcik/claude-code-ha-plus-copilot`
+2. Install **Claude + Copilot Terminal** and start it
+3. Open **Claude + Copilot** from the sidebar and log in to Claude (or to Copilot with `/login`) when asked
 
 Claude's login link also shows up as a Home Assistant notification (and in the Companion app), so you can open it with one tap. With a Claude plan, no API key is needed.
 

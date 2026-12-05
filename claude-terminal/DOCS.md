@@ -1,10 +1,10 @@
-# Claude Terminal Pro
+# Claude + Copilot Terminal
 
 An enhanced terminal interface for Anthropic's Claude Code CLI, and optionally GitHub Copilot CLI, in Home Assistant.
 
 ## About
 
-Claude Terminal Pro is an enhanced fork of the original Claude Terminal add-on, providing a web-based terminal with Claude Code CLI and GitHub Copilot CLI pre-installed plus persistent package management capabilities. Access Claude's powerful AI capabilities directly from your Home Assistant dashboard with the added benefit of installing and persisting custom packages across restarts.
+Claude + Copilot Terminal is a fork of [Claude Terminal Pro](https://github.com/ESJavadex/claude-code-ha) (itself an enhanced fork of the original Claude Terminal add-on), providing a web-based terminal with Claude Code CLI and GitHub Copilot CLI pre-installed plus persistent package management capabilities. Access Claude's powerful AI capabilities directly from your Home Assistant dashboard with the added benefit of installing and persisting custom packages across restarts.
 
 ## Installation
 
@@ -17,8 +17,8 @@ Copilot subscription; see [GitHub Copilot CLI](#github-copilot-cli).
 1. Add this repository to your Home Assistant add-on store:
    - Go to Settings → Add-ons → Add-on Store
    - Click the menu (⋮) and select Repositories
-   - Add: `https://github.com/esjavadex/claude-code-ha`
-2. Install the Claude Terminal Pro add-on
+   - Add: `https://github.com/herszcik/claude-code-ha-plus-copilot`
+2. Install the Claude + Copilot Terminal add-on
 3. Start the add-on
 4. Click "OPEN WEB UI" to access the terminal
 5. On first use, follow the login prompts and sign in with your Claude plan or Anthropic Console account
@@ -629,6 +629,25 @@ the terminal opens.
   `--no-auto-update` to **Copilot Extra Args** to stay on the version in the
   image
 - Copilot asks once per folder whether you trust it, and remembers the answer
+
+### Running Next to Claude Terminal Pro
+
+This add-on can be installed alongside the original
+[Claude Terminal Pro](https://github.com/ESJavadex/claude-code-ha). Home
+Assistant tells them apart by repository, so each has its own `/data` (logins,
+history, settings, packages), container, terminal session, sidebar entry
+(**Claude + Copilot** here) and login notification. Both ports are closed by
+default; if you publish them in both, give each different host ports.
+
+What they share:
+
+- **`/config`**: two assistants working at the same time can overwrite each
+  other's edits, or restart Home Assistant under each other
+- **The Changes tab**: both use the same git repository in `/config`, so
+  **Accept all changes** in one also accepts changes made through the other
+- **Memory**: each running Claude or Copilot needs roughly 0.5 GB of RAM
+
+Stop the one you're not using if memory is tight.
 
 ### Common Commands
 

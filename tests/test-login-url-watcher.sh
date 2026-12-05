@@ -13,6 +13,14 @@ fail() {
 # shellcheck source=../claude-terminal/scripts/login-url-watcher.sh
 source "$repo_root/claude-terminal/scripts/login-url-watcher.sh"
 
+# Each installed copy of the add-on gets its own notification, from the
+# container hostname the Supervisor gives it
+[ "$(default_notification_id a0d7b954-claude-terminal-pro)" = claude_login_url_a0d7b954_claude_terminal_pro ] || \
+    fail "notification ID from the hostname, got: $(default_notification_id a0d7b954-claude-terminal-pro)"
+[ "$(default_notification_id 5c53de3b-claude-terminal-pro)" != "$(default_notification_id a0d7b954-claude-terminal-pro)" ] || \
+    fail "two installed copies must not share a notification ID"
+[ "$(default_notification_id '')" = claude_login_url ] || fail "no hostname keeps the plain ID"
+
 pane="$tmp_dir/pane"
 calls="$tmp_dir/calls"
 : > "$calls"
