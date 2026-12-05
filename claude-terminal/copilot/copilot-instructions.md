@@ -9,6 +9,20 @@ You are running as root in a Home Assistant add-on container (Alpine Linux).
 - Files the user pastes, drops or uploads in the panel are saved in `/data/uploads`.
 - `/share` and `/media` are also mapped. Everything else in the container, apart from `/data`, is lost on restart.
 
+## Back up before you change a file
+Before you edit, overwrite, move or delete an existing file under `/config`, copy it to `/config/.copilot-backups/<YYYY-MM-DD>/`, keeping its path relative to `/config`:
+
+```bash
+f=automations.yaml   # path relative to /config
+d=/config/.copilot-backups/$(date +%F)
+mkdir -p "$d/$(dirname "$f")" && cp -p "/config/$f" "$d/$f"
+```
+
+- Copy each file once per day, before your first change to it. If a copy for today already exists, keep it: it holds the state from before today's changes.
+- New files you create need no backup. Skip databases (`*.db`), logs, `.storage/` and anything larger than about 10 MB.
+- After the changes, tell the user which files you backed up and where.
+- To restore, copy the file back from the backup folder. The add-on deletes backup folders older than 30 days on start.
+
 ## Installing packages
 Never use `apk add` or `pip install` directly: those packages disappear when the add-on restarts. Use `persist-install`, which keeps them in `/data/packages`:
 

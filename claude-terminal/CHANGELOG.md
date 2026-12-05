@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.2
+
+### ✨ New Feature - Backups Before Copilot Changes a File
+- **Copilot copies a file in `/config` before it changes it**: its instructions (`~/.copilot/copilot-instructions.md`) now tell it to copy each existing file to `/config/.copilot-backups/<date>/`, under its path in `/config`, before its first change of the day, and to say which files it backed up. New files, databases, logs, `.storage/` and very large files are skipped
+- **Old backups are cleaned up**: on start the add-on deletes backup day folders older than 30 days, so they don't pile up in `/config` and in every Home Assistant backup. Other folders in `.copilot-backups`, and a symlinked folder, are left alone
+- **The Changes tab ignores them** in a `/config` it starts tracking (`.copilot-backups/` in the `.gitignore` it creates). In a repository you already have, add `.copilot-backups/` to its `.gitignore`
+- This adds to Copilot's own `/undo` (`/rewind`), which restores the files it changed in a session, and to the Changes tab. Instructions you have taken over (marker line removed) are not changed: add the rule there yourself if you want it
+
 ## 3.0.1
 
 ### 🐛 Bug Fix - New Line Key Sent the Prompt

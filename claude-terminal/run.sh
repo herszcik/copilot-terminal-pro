@@ -109,6 +109,32 @@ PROFILE_EOF
 clean_persistent_storage() {
     rm -rf "$HOME/.npm" "$XDG_CACHE_HOME/pip"
     prune_uploads
+    prune_copilot_backups
+}
+
+# Copilot's instructions tell it to copy a file in /config to
+# /config/.copilot-backups/<YYYY-MM-DD>/ before changing it. They are in /config,
+# so in every HA backup: drop day folders older than BACKUP_MAX_AGE_DAYS, by
+# the date in the name (cp -p keeps the files' old times). A symlinked folder
+# is left alone: other add-ons can write to /config.
+prune_copilot_backups() {
+    local root="${COPILOT_BACKUP_DIR:-/config/.copilot-backups}"
+    local days="${BACKUP_MAX_AGE_DAYS:-30}"
+    local cutoff dir name pruned=0
+    [ -d "$root" ] && [ ! -L "$root" ] || return 0
+    cutoff=$(date -d "@$(( $(date +%s) - days * 86400 ))" +%F 2>/dev/null) || return 0
+    for dir in "$root"/*; do
+        name="${dir##*/}"
+        [[ "$name" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || continue
+        [ -d "$dir" ] && [ ! -L "$dir" ] || continue
+        if [[ "$name" < "$cutoff" ]]; then
+            rm -rf "$dir" && pruned=$((pruned + 1))
+        fi
+    done
+    if [ "$pruned" -gt 0 ]; then
+        bashio::log.info "Removed $pruned Copilot backup folder(s) older than $days days"
+    fi
+    return 0
 }
 
 # Files pasted, dropped or uploaded in the panel are only needed while Copilot

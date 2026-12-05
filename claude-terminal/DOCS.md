@@ -589,9 +589,10 @@ The login is kept in `/data/home/.copilot` and survives restarts and updates.
   files you paste, drop or upload), `--allow-all` with **Allow All**, and
   **Copilot Extra Args**
 - **Personal instructions** in `~/.copilot/copilot-instructions.md`: install
-  packages with `persist-install`, check the configuration with
-  `ha core check`, and how to reach the Home Assistant APIs with
-  `$SUPERVISOR_TOKEN`. The add-on refreshes this file on every start while its
+  packages with `persist-install`, back up a file before changing it (see
+  [Undoing Copilot's Changes](#undoing-copilots-changes)), check the
+  configuration with `ha core check`, and how to reach the Home Assistant APIs
+  with `$SUPERVISOR_TOKEN`. The add-on refreshes this file on every start while its
   first line is the add-on's marker comment. Delete that line to make the file
   yours: it is never changed again
 - **A personal skill**, `persistent-package-manager` in
@@ -607,6 +608,23 @@ Copilot keeps its login, settings and sessions in `/data/home/.copilot`
 (`config.json` holds the login and trusted folders, `settings.json` your
 settings). Its logs in `/data/home/.copilot/logs` and downloaded versions in
 `/data/.cache/copilot` are left out of backups.
+
+### Undoing Copilot's Changes
+
+Three ways, from the quickest to the widest:
+
+- **`/undo` (or `/rewind`) in Copilot** rolls the session back to an earlier
+  prompt. Choose **Conversation + files** to also restore the files Copilot
+  changed since then (files you changed yourself meanwhile are skipped)
+- **Backups in `/config/.copilot-backups/<date>/`**: Copilot's instructions
+  tell it to copy an existing file there, under its path in `/config`, before
+  its first change to it that day, and to say what it backed up. Copy a file
+  back to restore it. Databases, logs, `.storage/` and very large files are
+  not copied. The add-on deletes day folders older than 30 days on start. In
+  a git repository you already had, add `.copilot-backups/` to its
+  `.gitignore` so the Changes tab doesn't list them
+- **The Changes tab** in the Files sidebar shows every change in `/config`
+  since the last checkpoint, with **Revert file** for each
 
 ### Running Next to Claude Terminal Pro
 

@@ -338,6 +338,25 @@ prune_uploads
 [ ! -e "$tmp_dir/images/pasted-1.png" ] || fail "prune_uploads must also clear the pre-2.3.7 images folder"
 unset UPLOAD_PRUNE_DIRS
 
+# Copilot's backup day folders older than 30 days go, by the date in the name;
+# anything else in the folder, and a symlinked folder, is left alone
+COPILOT_BACKUP_DIR="$tmp_dir/copilot-backups"
+old_day=$(date -d "@$(( $(date +%s) - 40 * 86400 ))" +%F)
+new_day=$(date -d "@$(( $(date +%s) - 5 * 86400 ))" +%F)
+mkdir -p "$COPILOT_BACKUP_DIR/$old_day" "$COPILOT_BACKUP_DIR/$new_day" "$COPILOT_BACKUP_DIR/keep-me" "$tmp_dir/elsewhere/2000-01-01"
+touch "$COPILOT_BACKUP_DIR/$new_day/automations.yaml"
+ln -s "$tmp_dir/elsewhere/2000-01-01" "$COPILOT_BACKUP_DIR/2000-01-01"
+prune_copilot_backups
+[ ! -e "$COPILOT_BACKUP_DIR/$old_day" ] || fail "a backup folder older than 30 days must be removed"
+[ -f "$COPILOT_BACKUP_DIR/$new_day/automations.yaml" ] || fail "a recent backup folder must be kept"
+[ -d "$COPILOT_BACKUP_DIR/keep-me" ] || fail "a folder not named after a date must be kept"
+[ -d "$tmp_dir/elsewhere/2000-01-01" ] || fail "a symlinked day folder must not be followed"
+rm -rf "$COPILOT_BACKUP_DIR"; mkdir -p "$tmp_dir/elsewhere/2000-02-02"
+ln -s "$tmp_dir/elsewhere" "$COPILOT_BACKUP_DIR"
+prune_copilot_backups
+[ -d "$tmp_dir/elsewhere/2000-02-02" ] || fail "a symlinked backup folder must be left alone"
+unset COPILOT_BACKUP_DIR
+
 
 # Boot runs from /, not the image's WORKDIR /config (writable by other add-ons)
 [ "$(sed -n '/^main() {/,/^}/p' "$repo_root/claude-terminal/run.sh" | grep -v '^ *#' | sed -n 2p | tr -d ' ')" = "cd/" ] || \

@@ -62,6 +62,7 @@ __pycache__/
 .HA_VERSION
 home-assistant.log*
 claude-config/
+.copilot-backups/
 `;
 
 function git(args, options = {}) {
