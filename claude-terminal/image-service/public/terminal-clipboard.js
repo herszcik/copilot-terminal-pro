@@ -540,11 +540,11 @@
         return true;
     }
 
-    // Shift+Enter: xterm.js sends a plain carriage return for it, so Claude
-    // Code submits the prompt, and Claude's /terminal-setup only knows desktop
-    // terminal apps. Backslash + return is what Claude Code reads as "insert a
-    // newline" (and bash as a line continuation).
-    var SHIFT_ENTER_INPUT = '\\\r';
+    // Shift+Enter: xterm.js sends a plain carriage return for it, which
+    // submits Copilot's prompt. Ctrl+J (a line feed) is what Copilot CLI reads
+    // as "insert a newline"; backslash + return, Claude Code's form, submits
+    // the prompt in Copilot. In bash a line feed runs the line like Enter.
+    var SHIFT_ENTER_INPUT = '\n';
 
     function isShiftEnter(event) {
         return event.key === 'Enter' && event.shiftKey &&

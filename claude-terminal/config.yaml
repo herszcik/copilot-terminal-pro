@@ -1,7 +1,7 @@
 ---
 name: "Copilot Terminal Pro"
 description: "Terminal for GitHub Copilot CLI with persistent auth, package management, image paste and Home Assistant tooling. Unofficial; a fork of ESJavadex/claude-code-ha (Claude Terminal Pro)"
-version: "3.0.0"
+version: "3.0.1"
 slug: "copilot_terminal_pro"
 init: false
 

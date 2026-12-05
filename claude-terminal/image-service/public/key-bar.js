@@ -22,8 +22,8 @@
     var KEYBAR_FLAG = '__claudeKeyBarInstalled';
     var CTRL_C_WINDOW_MS = 2000;
 
-    // 'newline' is backslash + return, which Claude Code reads as "insert a
-    // newline": an on-screen keyboard has no Shift+Enter.
+    // 'newline' is Ctrl+J (a line feed), which Copilot CLI reads as "insert
+    // a newline": an on-screen keyboard has no Shift+Enter.
     var KEY_SEQUENCES = {
         'esc': '\x1b',
         'up': '\x1b[A',
@@ -31,7 +31,7 @@
         'tab': '\t',
         'shift-tab': '\x1b[Z',
         'ctrl-c': '\x03',
-        'newline': '\\\r',
+        'newline': '\n',
         'enter': '\r'
     };
     // Full-screen programs switch the arrows to the SS3 form (DECCKM), so the

@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.1
+
+### 🐛 Bug Fix - New Line Key Sent the Prompt
+- **Shift+Enter and the phone key bar's ⇧↵ now add a new line in Copilot's prompt** instead of sending it. They typed `\` + Enter, which Claude Code reads as a new line but Copilot CLI submits. They now type Ctrl+J, Copilot's new-line key. In the bash shell Ctrl+J runs the line, like Enter
+
+### 🐛 Bug Fix - Lighter Start-up Health Check
+- **The health check no longer unpacks a second copy of Copilot on every start**: the native binary unpacks itself (about 350 MB) into its cache even for `copilot --version`, and the check ran before the add-on set up `/data`, so each start wrote a throwaway copy into the container. It now uses the same cache in `/data/.cache` as Copilot sessions, runs Copilot once instead of twice, and allows 120 seconds instead of 10, so a slow first unpack on an SD card is no longer reported as "fails to run"
+
 ## 3.0.0
 
 ### ✨ New Feature - Copilot Terminal Pro (Breaking: New Add-on)

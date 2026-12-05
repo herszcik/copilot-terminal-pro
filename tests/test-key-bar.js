@@ -77,7 +77,7 @@ test('each key sends what xterm.js sends for the real key', () => {
     const env = makeBar();
     for (const key of ['esc', 'up', 'down', 'tab', 'shift-tab', 'ctrl-c', 'newline', 'enter']) env.tap(key);
     assert.deepStrictEqual(env.sent.map(([data]) => data),
-        ['\x1b', '\x1b[A', '\x1b[B', '\t', '\x1b[Z', '\x03', '\\\r', '\r']);
+        ['\x1b', '\x1b[A', '\x1b[B', '\t', '\x1b[Z', '\x03', '\n', '\r']);
     assert.ok(env.sent.every(([, user]) => user === true), 'sent as user input');
 });
 

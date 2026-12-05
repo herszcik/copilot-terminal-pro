@@ -1124,19 +1124,19 @@ test('a throwing fit() does not stop the scroll', () => {
 });
 
 // --- Shift+Enter ----------------------------------------------------------
-// xterm.js sends a plain CR for Shift+Enter, which submits Claude's prompt.
+// xterm.js sends a plain CR for Shift+Enter, which submits Copilot's prompt.
 
 const keyEvent = (type, init) => Object.assign(
     { type, key: 'Enter', shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }, init);
 
-test('Shift+Enter types backslash + return once, and xterm.js sends nothing', () => {
+test('Shift+Enter types Ctrl+J once, and xterm.js sends nothing', () => {
     const env = makeWindow({ clipboardApi: true });
     bridge.install(env.win);
 
     for (const type of ['keydown', 'keypress', 'keyup']) {
         assert.strictEqual(env.key(keyEvent(type, { shiftKey: true })), false, `${type} not claimed`);
     }
-    assert.deepStrictEqual(env.state.inputs, [['\\\r', true]]);
+    assert.deepStrictEqual(env.state.inputs, [['\n', true]]);
 });
 
 test('plain Enter and other modified Enters are left to xterm.js', () => {

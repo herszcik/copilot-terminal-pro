@@ -85,13 +85,19 @@ check_copilot_cli() {
 
     # Present and executable is not enough: a libc mismatch or a wrong-arch
     # binary leave the file +x but unable to run. Actually run it, under a
-    # timeout so a hung binary can't stall startup.
-    if COPILOT_AUTO_UPDATE=false timeout 10 "$copilot_path" --version >/dev/null 2>&1; then
-        bashio::log.info "GitHub Copilot CLI runs: $(COPILOT_AUTO_UPDATE=false timeout 10 "$copilot_path" --version 2>/dev/null | head -n 1) ✓"
+    # timeout so a hung binary can't stall startup. The native binary unpacks
+    # itself (~350 MB) into $XDG_CACHE_HOME/copilot even for --version, and
+    # this runs before run.sh sets the environment up, so point it at the
+    # persistent cache the sessions use; the first unpack on slow storage
+    # takes a while.
+    local output
+    if output=$(HOME=/data/home XDG_CACHE_HOME=/data/.cache COPILOT_AUTO_UPDATE=false \
+            timeout 120 "$copilot_path" --version 2>&1); then
+        bashio::log.info "GitHub Copilot CLI runs: $(printf '%s\n' "$output" | head -n 1) ✓"
     else
         bashio::log.error "GitHub Copilot CLI is present but fails to run ✗"
         bashio::log.info "Output of '${copilot_path} --version':"
-        COPILOT_AUTO_UPDATE=false timeout 10 "$copilot_path" --version 2>&1 | head -5 || true
+        printf '%s\n' "$output" | head -5
         return 1
     fi
 }

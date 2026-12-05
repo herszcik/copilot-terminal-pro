@@ -8,7 +8,7 @@ import { chromium, webkit } from 'playwright';
 const script = await readFile(new URL('../../claude-terminal/image-service/public/key-bar.js', import.meta.url));
 const keys = {
     esc: '\x1b', up: '\x1b[A', down: '\x1b[B', tab: '\t',
-    'shift-tab': '\x1b[Z', 'ctrl-c': '\x03', newline: '\\\r', enter: '\r'
+    'shift-tab': '\x1b[Z', 'ctrl-c': '\x03', newline: '\n', enter: '\r'
 };
 const html = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
 <iframe src="/terminal"></iframe>

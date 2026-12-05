@@ -120,8 +120,9 @@ The add-on offers several configuration options:
 
 ### New Line Key
 - The browser terminal can't send Shift+Enter on its own, so the panel types
-  `\` + Enter for **Shift+Enter** (and for the phone key bar's **⇧↵**). bash
-  reads that as a line continuation; how other programs treat it is up to them
+  Ctrl+J for **Shift+Enter** (and for the phone key bar's **⇧↵**), which
+  Copilot reads as a new line in the prompt. In the bash shell Ctrl+J runs the
+  line, like Enter
 
 ### Files Sidebar
 - The **🗂️ Files** button in the header (or the rail on the right edge) opens a sidebar with a tree of `/config`. Hide it with » and drag its left edge to resize it. Click a file to preview it and **Insert path** to type its path at the prompt
@@ -233,7 +234,7 @@ keys a terminal program needs that the keyboard doesn't have:
 | **Tab** | Tab: completes a file name or command |
 | **⇧Tab** | Shift+Tab: switches Copilot's mode |
 | **^C** | Ctrl+C: clears what you've typed, or cancels. Two in a row would quit Copilot, so after one tap the key shows *wait* for two seconds and ignores taps. To quit Copilot, type `/exit` |
-| **⇧↵** | `\` + Enter, as for Shift+Enter (see [New Line Key](#new-line-key)) |
+| **⇧↵** | Ctrl+J: a new line in Copilot's prompt, as for Shift+Enter (see [New Line Key](#new-line-key)) |
 | **↵** | Enter |
 
 Tapping a key leaves the on-screen keyboard open. The row only appears when a
