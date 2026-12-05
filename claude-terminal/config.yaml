@@ -1,7 +1,7 @@
 ---
 name: "Claude Terminal Pro"
-description: "Enhanced terminal interface for Anthropic's Claude Code CLI with persistent auth, package management, and image paste support. Fork of heytcass/home-assistant-addons"
-version: "2.5.12"
+description: "Enhanced terminal interface for Anthropic's Claude Code CLI and GitHub Copilot CLI with persistent auth, package management, and image paste support. Fork of heytcass/home-assistant-addons"
+version: "2.6.0"
 slug: "claude_terminal_pro"
 init: false
 
@@ -53,6 +53,9 @@ options:
   voice_language: ""
   statusline: []
   home_assistant_plugin: true
+  default_assistant: claude
+  copilot_github_token: ""
+  copilot_extra_args: ""
 
 schema:
   auto_launch_claude: bool?
@@ -75,6 +78,9 @@ schema:
   statusline:
     - str?
   home_assistant_plugin: bool?
+  default_assistant: list(claude|copilot)?
+  copilot_github_token: password?
+  copilot_extra_args: str?
 
 # Left out of HA backups: everything here is downloaded again when needed.
 # Supervisor matches each pattern against the path from the right (and `**`
@@ -82,12 +88,14 @@ schema:
 # ends in the slug. A matching folder is skipped with all its contents.
 #   npm: the use_persistent_claude install, reinstalled on startup if missing
 #   .local/share/claude/versions: binaries left by `claude update`
-#   .cache, home/.claude/cache: caches
+#   .cache, home/.claude/cache: caches (.cache also holds Copilot CLI updates)
+#   home/.copilot/logs: Copilot CLI process logs
 backup_exclude:
   - "*_claude_terminal_pro/npm"
   - "*_claude_terminal_pro/.local/share/claude/versions"
   - "*_claude_terminal_pro/.cache"
   - "*_claude_terminal_pro/home/.claude/cache"
+  - "*_claude_terminal_pro/home/.copilot/logs"
 
 # Volume mappings for file access. Studio Code Server's folders, minus three:
 # any signed-in HA user can reach this root shell through ingress.

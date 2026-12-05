@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.6.0
+
+### ✨ New Feature - GitHub Copilot CLI
+- **GitHub Copilot CLI is installed next to Claude Code**: the native Alpine (musl) build for amd64 and aarch64, fetched from npm at build time like Claude, with `npm install -g @github/copilot` as the fallback. If both fail, the add-on still builds and runs with Claude alone
+- **Session picker**: new entries 7 `🛫 GitHub Copilot: new session`, 8 `continue` (`--continue`) and 9 `resume` (`--resume`). Update Claude Code, bash shell and Exit move to 10–12 (10–11 without the persistent install)
+- **New options**, each with help text in the Configuration tab:
+  - `default_assistant` (`claude` | `copilot`): which assistant starts when the terminal opens and when you press Enter in the picker. A missing Copilot binary falls back to Claude, with a warning in the log
+  - `copilot_github_token`: a fine-grained token with the Copilot Requests permission, passed as `COPILOT_GITHUB_TOKEN` so Copilot works without `/login` and `gh` keeps its own login. A classic `ghp_` token is flagged in the log
+  - `copilot_extra_args`: flags added to every Copilot launch
+- **Same setup as Claude**: Copilot starts in the working directory with `--add-dir /data/uploads` for pasted and uploaded files, and `dangerously_skip_permissions` also runs it with `--allow-all`
+- **Instructions for Copilot**: `~/.copilot/copilot-instructions.md` tells Copilot to use `persist-install`, run `ha core check` and how to reach the HA APIs. It is refreshed on every start until you delete its first (marker) line, after which your edits are kept
+- Copilot's login, settings and sessions live in `/data/home/.copilot`; its self-updates go to `/data/.cache/copilot` and its logs are left out of backups
+- The health check reports whether Copilot runs, without failing the add-on when it doesn't
+
+### 📚 Documentation
+- New DOCS section "GitHub Copilot CLI": requirements, login, what the add-on sets up and how it differs from Claude; options and session picker updated
+
 ## 2.5.12
 
 ### 🐛 Bug Fix - No "Reload Site?" Prompt

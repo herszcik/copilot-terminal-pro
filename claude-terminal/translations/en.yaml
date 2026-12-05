@@ -4,10 +4,11 @@
 # network one in its ports (scripts/check-addon-metadata.py checks both).
 configuration:
   auto_launch_claude:
-    name: Start Claude automatically
+    name: Start the assistant automatically
     description: >-
-      Start Claude as soon as the terminal opens. Turn off to see the session
-      picker first (new session, continue, resume, shell and more).
+      Start the assistant chosen in Default assistant (Claude or Copilot) as
+      soon as the terminal opens. Turn off to see the session picker first
+      (new session, continue, resume, shell and more).
   tmux_mouse:
     name: tmux mouse mode
     description: >-
@@ -16,9 +17,9 @@ configuration:
   working_directory:
     name: Working directory
     description: >-
-      The folder the terminal and Claude start in, e.g. /config/my_repo.
-      Empty starts in /config. A folder that doesn't exist falls back to
-      /config with a warning in the log.
+      The folder the terminal, Claude and Copilot start in, e.g.
+      /config/my_repo. Empty starts in /config. A folder that doesn't exist
+      falls back to /config with a warning in the log.
   claude_code_oauth_token:
     name: Claude Code OAuth token
     description: >-
@@ -29,10 +30,10 @@ configuration:
   dangerously_skip_permissions:
     name: Skip permission prompts (dangerous)
     description: >-
-      Run Claude with --dangerously-skip-permissions: it edits files and runs
-      commands as root without asking first. A mistake, or a prompt injection
-      in anything Claude reads, can change your configuration. See Security in
-      the Documentation tab.
+      Run Claude with --dangerously-skip-permissions and Copilot with
+      --allow-all: they edit files and run commands as root without asking
+      first. A mistake, or a prompt injection in anything they read, can
+      change your configuration. See Security in the Documentation tab.
   enable_remote_control:
     name: Remote Control
     description: >-
@@ -99,6 +100,25 @@ configuration:
       current Home Assistant syntax and checks every YAML file it edits. Adds
       /ha-check, /ha-upgrade and /ha-find-duplicates. Turn off to remove it
       from Claude; /plugin can also disable it.
+  default_assistant:
+    name: Default assistant
+    description: >-
+      Which assistant starts when the terminal opens and when you press Enter
+      in the session picker: claude (Claude Code) or copilot (GitHub Copilot
+      CLI, needs a Copilot subscription). Both are always in the picker.
+  copilot_github_token:
+    name: GitHub Copilot token
+    description: >-
+      A fine-grained GitHub token with the Copilot Requests permission, so
+      Copilot works without logging in. Empty: log in once with /login in
+      Copilot. Never logged, but stored in the add-on configuration and in
+      backups. Classic ghp_ tokens are not accepted.
+  copilot_extra_args:
+    name: Extra Copilot arguments
+    description: >-
+      Flags added to every Copilot launch, e.g. --autopilot or
+      --no-auto-update (/model inside Copilot lists the models). Quoting works
+      as in a shell.
 network:
   7680/tcp: >-
     Direct web UI access (with image paste). Not needed for ingress, and NOT

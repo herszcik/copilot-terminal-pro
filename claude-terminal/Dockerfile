@@ -96,6 +96,44 @@ RUN set -o pipefail; \
         echo "Claude Code install failed (direct download and npm)" >&2; exit 1; \
     fi
 
+# Install GitHub Copilot CLI the same way: its npm package is a loader for a
+# per-platform native binary, and linuxmusl builds exist for both add-on
+# architectures. The smoke test runs with a throwaway HOME and no auto-update
+# so nothing from the build lands in the image. At runtime Copilot keeps its
+# own updates in $XDG_CACHE_HOME/copilot (/data/.cache, left out of backups).
+# Optional: a failed install only leaves Copilot out, Claude still works.
+RUN set -o pipefail; \
+    ADDON_ARCH=$(cat /etc/addon-arch); \
+    case "${ADDON_ARCH}" in \
+        amd64)   COPILOT_PKG="linuxmusl-x64" ;; \
+        aarch64) COPILOT_PKG="linuxmusl-arm64" ;; \
+        *)       COPILOT_PKG="" ;; \
+    esac; \
+    copilot_works() { HOME=/tmp/copilot-home COPILOT_AUTO_UPDATE=false timeout 60 "$1" --version; }; \
+    if [ -n "${COPILOT_PKG}" ] \
+        && COPILOT_VERSION=$(curl -fsSL --max-time 60 https://registry.npmjs.org/@github/copilot/latest | jq -r .version) \
+        && [ -n "${COPILOT_VERSION}" ] && [ "${COPILOT_VERSION}" != "null" ] \
+        && mkdir -p /tmp/copilot-pkg \
+        && curl -fsSL --max-time 600 "https://registry.npmjs.org/@github/copilot-${COPILOT_PKG}/-/copilot-${COPILOT_PKG}-${COPILOT_VERSION}.tgz" \
+            | tar -xz -C /tmp/copilot-pkg package/copilot \
+        && install -m 0755 /tmp/copilot-pkg/package/copilot /usr/local/bin/copilot \
+        && copilot_works /usr/local/bin/copilot; then \
+        echo "Installed native GitHub Copilot CLI ${COPILOT_VERSION} (${COPILOT_PKG})"; \
+    else \
+        echo "Direct Copilot download failed; falling back to npm install"; \
+        rm -f /usr/local/bin/copilot; \
+        if npm install -g @github/copilot \
+            && COPILOT_NPM_BIN=$(command -v copilot) \
+            && copilot_works "${COPILOT_NPM_BIN}"; then \
+            if [ "${COPILOT_NPM_BIN}" != /usr/local/bin/copilot ]; then \
+                ln -sf "${COPILOT_NPM_BIN}" /usr/local/bin/copilot; \
+            fi; \
+        else \
+            echo "WARNING: GitHub Copilot CLI could not be installed; the add-on will run without it" >&2; \
+        fi; \
+    fi; \
+    rm -rf /tmp/copilot-pkg /tmp/copilot-home
+
 # Install Home Assistant CLI (ha command), latest release
 RUN ADDON_ARCH=$(cat /etc/addon-arch); \
     case "${ADDON_ARCH}" in \
@@ -140,6 +178,7 @@ RUN cd /opt/image-service \
 COPY run.sh /run.sh
 COPY scripts/ /opt/scripts/
 COPY .claude/ /opt/.claude/
+COPY copilot/ /opt/copilot/
 RUN chmod +x /run.sh \
     && chmod +x /opt/scripts/*.sh
 

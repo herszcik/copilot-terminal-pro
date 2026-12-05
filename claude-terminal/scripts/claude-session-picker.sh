@@ -76,16 +76,31 @@ is_persistent_claude_enabled() {
 
 # Menu item numbers shift depending on whether the update option is shown,
 # so both the menu display and the choice handling read from these.
+# Enter on its own starts the default assistant: Claude (1) or Copilot.
 compute_menu_numbers() {
+    NUM_COPILOT_NEW=7
+    NUM_COPILOT_CONTINUE=8
+    NUM_COPILOT_RESUME=9
     if is_persistent_claude_enabled; then
-        NUM_UPDATE=7
-        NUM_BASH=8
-        NUM_EXIT=9
+        NUM_UPDATE=10
+        NUM_BASH=11
+        NUM_EXIT=12
     else
         NUM_UPDATE=""
-        NUM_BASH=7
-        NUM_EXIT=8
+        NUM_BASH=10
+        NUM_EXIT=11
     fi
+    if [ "${DEFAULT_ASSISTANT:-claude}" = "copilot" ]; then
+        NUM_DEFAULT=$NUM_COPILOT_NEW
+    else
+        NUM_DEFAULT=1
+    fi
+}
+
+# " (default)" after the menu item that Enter picks
+default_mark() {
+    [ "$1" = "$NUM_DEFAULT" ] && printf ' (default)'
+    return 0
 }
 
 LATEST_VERSION_CACHE="${XDG_CACHE_HOME:-/data/.cache}/claude-latest-version"
@@ -158,12 +173,15 @@ show_menu() {
         echo ""
         echo "Choose a session:"
         echo ""
-        echo "  1) 🆕 New session (default)"
+        echo "  1) 🆕 New session$(default_mark 1)"
         echo "  2) ⏩ Continue last conversation (-c)"
         echo "  3) 📋 Resume a conversation (-r)"
         echo "  4) 🔧 Custom command (manual flags)"
         echo "  5) 🔐 Claude login helper"
         echo "  6) 🐙 GitHub CLI login"
+        echo "  ${NUM_COPILOT_NEW}) 🛫 Copilot: new session$(default_mark "$NUM_COPILOT_NEW")"
+        echo "  ${NUM_COPILOT_CONTINUE}) 🔁 Copilot: continue (--continue)"
+        echo "  ${NUM_COPILOT_RESUME}) 📂 Copilot: resume (--resume)"
         if is_persistent_claude_enabled; then
             local label detail
             label=$(update_menu_label)
@@ -180,14 +198,17 @@ show_menu() {
 
     echo "Claude Code version: $ver"
     echo ""
-    echo "Choose your Claude session type:"
+    echo "Choose your session type:"
     echo ""
-    echo "  1) 🆕 New interactive session (default)"
+    echo "  1) 🆕 New interactive session$(default_mark 1)"
     echo "  2) ⏩ Continue most recent conversation (-c)"
     echo "  3) 📋 Resume from conversation list (-r)"
     echo "  4) 🔧 Custom Claude command (manual flags)"
     echo "  5) 🔐 Claude authentication helper"
     echo "  6) 🐙 GitHub CLI login (gh auth)"
+    echo "  ${NUM_COPILOT_NEW}) 🛫 GitHub Copilot: new session$(default_mark "$NUM_COPILOT_NEW")"
+    echo "  ${NUM_COPILOT_CONTINUE}) 🔁 GitHub Copilot: continue last session"
+    echo "  ${NUM_COPILOT_RESUME}) 📂 GitHub Copilot: resume from session list"
     if is_persistent_claude_enabled; then
         echo "  ${NUM_UPDATE}) 🔄 $(update_menu_label)"
     fi
@@ -197,7 +218,7 @@ show_menu() {
 }
 
 show_prompt() {
-    printf "Enter your choice [1-%s] (default: 1): " "$NUM_EXIT"
+    printf "Enter your choice [1-%s] (default: %s): " "$NUM_EXIT" "$NUM_DEFAULT"
 }
 
 get_user_choice() {
@@ -224,9 +245,9 @@ get_user_choice() {
         fi
     done
     
-    # Default to 1 if empty
+    # Default to the default assistant's new session if empty
     if [ -z "$choice" ]; then
-        choice=1
+        choice=$NUM_DEFAULT
     fi
     
     # Trim whitespace and return only the choice
@@ -311,6 +332,53 @@ launch_auth_helper() {
     echo "🔐 Starting Claude authentication helper..."
     sleep 1
     /opt/scripts/claude-auth-helper.sh
+}
+
+# Copilot flags from run.sh (COPILOT_FLAGS), shell text like CLAUDE_FLAGS
+get_copilot_flags() {
+    local flags="${COPILOT_FLAGS-}"
+    if [ -z "${COPILOT_FLAGS+set}" ]; then
+        flags="--add-dir /data/uploads"
+    fi
+    if [[ "$flags" == *"--allow-all"* ]]; then
+        echo "⚠️  Copilot runs with --allow-all (no permission prompts)" >&2
+    fi
+    echo "$flags"
+}
+
+# run_copilot <mode flag>: the mode goes last, since --resume takes an
+# optional value and must not swallow the next option
+run_copilot() {
+    local copilot_bin="${COPILOT_BIN:-/usr/local/bin/copilot}"
+    local flags
+    if [ ! -x "$copilot_bin" ]; then
+        echo "❌ GitHub Copilot CLI is not installed in this image."
+        echo "   Rebuild or update the add-on to install it."
+        printf "Press Enter to return to menu..." >&2
+        read -r
+        return 0
+    fi
+    flags=$(get_copilot_flags)
+    if [ -z "${COPILOT_GITHUB_TOKEN:-}" ]; then
+        echo "Not logged in yet? Type /login in Copilot and follow the steps."
+    fi
+    sleep 1
+    eval "\"\$copilot_bin\" $flags $1"
+}
+
+launch_copilot_new() {
+    echo "🛫 Starting new GitHub Copilot session..."
+    run_copilot ""
+}
+
+launch_copilot_continue() {
+    echo "🔁 Continuing most recent GitHub Copilot session..."
+    run_copilot "--continue"
+}
+
+launch_copilot_resume() {
+    echo "📂 Opening GitHub Copilot session list..."
+    run_copilot "--resume"
 }
 
 launch_github_auth() {
@@ -398,7 +466,7 @@ launch_github_auth() {
 
 launch_bash_shell() {
     echo "🐚 Dropping to bash shell..."
-    echo "Tip: Run 'claude' manually, type 'exit' to return to this menu"
+    echo "Tip: Run 'claude' or 'copilot' manually, type 'exit' to return to this menu"
     sleep 1
     bash
     # Returns here when user types 'exit', loop in main() shows menu again
@@ -435,6 +503,15 @@ main() {
                 ;;
             6)
                 launch_github_auth
+                ;;
+            "$NUM_COPILOT_NEW")
+                launch_copilot_new
+                ;;
+            "$NUM_COPILOT_CONTINUE")
+                launch_copilot_continue
+                ;;
+            "$NUM_COPILOT_RESUME")
+                launch_copilot_resume
                 ;;
             "$NUM_UPDATE")
                 if is_persistent_claude_enabled; then

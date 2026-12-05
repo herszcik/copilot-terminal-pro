@@ -122,6 +122,24 @@ check_claude_cli() {
     fi
 }
 
+# Copilot is optional: a missing or broken binary is reported, never counted
+# as a failed check, since Claude still works without it.
+check_copilot_cli() {
+    bashio::log.info "=== GitHub Copilot CLI Check ==="
+
+    local copilot_path
+    if ! copilot_path=$(command -v copilot 2>/dev/null); then
+        bashio::log.warning "GitHub Copilot CLI not found (optional)"
+        return 0
+    fi
+    if COPILOT_AUTO_UPDATE=false timeout 10 "$copilot_path" --version >/dev/null 2>&1; then
+        bashio::log.info "GitHub Copilot CLI runs: $(COPILOT_AUTO_UPDATE=false timeout 10 "$copilot_path" --version 2>/dev/null | head -n 1) ✓"
+    else
+        bashio::log.warning "GitHub Copilot CLI is present but fails to run (optional)"
+    fi
+    return 0
+}
+
 check_network_connectivity() {
     bashio::log.info "=== Network Connectivity Check ==="
 
@@ -176,6 +194,7 @@ run_diagnostics() {
     check_node_installation || errors=$((errors + 1))
     check_cpu_features || errors=$((errors + 1))
     check_claude_cli || errors=$((errors + 1))
+    check_copilot_cli
     check_network_connectivity || errors=$((errors + 1))
 
     bashio::log.info "========================================="

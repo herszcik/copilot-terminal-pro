@@ -45,7 +45,8 @@ curl -X GET http://localhost:7681/
 ### Add-on Structure (claude-terminal/)
 - **config.yaml** - Home Assistant add-on configuration (multi-arch, ingress, ports)
 - **translations/en.yaml** - The label and help text for each option in the Configuration tab, and the Network tab's port warnings. Every new option needs an entry (`scripts/check-addon-metadata.py` checks)
-- **Dockerfile** - Multi-architecture Alpine base, OCI labels, Node.js and Claude Code CLI; Supervisor supplies BUILD_VERSION from config.yaml
+- **Dockerfile** - Multi-architecture Alpine base, OCI labels, Node.js, Claude Code CLI and GitHub Copilot CLI (native musl binaries from npm; Copilot is optional and never fails the build); Supervisor supplies BUILD_VERSION from config.yaml
+- **copilot/copilot-instructions.md** - Personal instructions for Copilot, copied to `~/.copilot/` on start while its first line is the add-on's marker (`setup_copilot_instructions`)
 - **run.sh** - Main startup script: sets up `/data`, tmux, persistent Claude/packages, then starts the image service and ttyd
 - **scripts/** - Session picker, auth helper, `persist-install`, health check, HA CLI installer, API examples and `ha-statusline.sh` (the Claude Code status line: pieces in the `statusline` option order; HA states every 30 s and Supervisor backups/disk/repairs every 5 min are summarised by a background refresh into `/tmp/ha-statusline`, so a redraw never calls the API; the Supervisor token is only sent to `http(s)://supervisor`)
 - **image-service/** - Node.js web page on port 7680 (the ingress panel) that embeds ttyd and handles image upload/paste
@@ -58,7 +59,7 @@ curl -X GET http://localhost:7681/
 
 ### Persistent State (`/data`)
 `/data` is private to each installed add-on and survives restarts and updates. `run.sh` (`init_environment`) points everything there:
-- `HOME=/data/home` - Claude's `~/.claude*` files, including OAuth credentials
+- `HOME=/data/home` - Claude's `~/.claude*` files, including OAuth credentials, and Copilot's `~/.copilot` (login, settings, sessions; its self-updates go to `/data/.cache/copilot`)
 - `/data/.config/claude` - `ANTHROPIC_CONFIG_DIR`; XDG config/cache/state dirs are also under `/data`
 - `/data/packages` - `persist-install` packages; `/data/npm` - the optional persistent Claude install (`use_persistent_claude`)
 - `/data/options.json` - add-on options, written by the Supervisor on each start (bashio reads them from the Supervisor API, not this file)
@@ -73,9 +74,9 @@ Because `/data` is per add-on, installing the add-on from a different repository
 4. Configure tmux and the `tmux-claude` wrapper
 5. Set up persistent Claude (if `use_persistent_claude`)
 6. Install or update the bundled Home Assistant plugin (`setup_ha_plugin`, option `home_assistant_plugin`; marketplace copied to `/opt/claude-plugins` at build time from the `HA_PLUGINS_REF` tag)
-7. Install the session picker and auth helper, then the status line (`setup_statusline`: sets `statusLine` in `~/.claude/settings.json` only when there is none or it is ours), and record `/data/uploads` as trusted in `~/.claude.json` (`trust_upload_dir`), so Claude doesn't ask about the `--add-dir` folder every session
+7. Install the session picker and auth helper, then the status line (`setup_statusline`: sets `statusLine` in `~/.claude/settings.json` only when there is none or it is ours), and record `/data/uploads` as trusted in `~/.claude.json` (`trust_upload_dir`), so Claude doesn't ask about the `--add-dir` folder every session; install Copilot's instructions (`setup_copilot_instructions`)
 8. Set up `persist-install` and auto-install packages listed in the options
-9. Start the image service (7680), the login URL watcher (posts Claude's login link as an HA notification) and ttyd (7681)
+9. Start the image service (7680), the login URL watcher (posts Claude's login link as an HA notification) and ttyd (7681). The tmux session auto-launches the `default_assistant` (Claude or Copilot; `CLAUDE_FLAGS`/`COPILOT_FLAGS` and `DEFAULT_ASSISTANT` are exported for the session picker)
 
 ## Development Notes
 
@@ -98,7 +99,8 @@ cat > /tmp/test-tmp/.bashio/addons.self.options.config.cache << 'OPTIONS'
  "claude_code_oauth_token": "", "dangerously_skip_permissions": false,
  "enable_remote_control": false, "claude_extra_args": "",
  "persistent_apk_packages": [], "persistent_pip_packages": [],
- "use_persistent_claude": false, "auto_update_claude_on_start": false}
+ "use_persistent_claude": false, "auto_update_claude_on_start": false,
+ "default_assistant": "claude", "copilot_github_token": "", "copilot_extra_args": ""}
 OPTIONS
 
 # Run test container

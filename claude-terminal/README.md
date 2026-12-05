@@ -14,8 +14,9 @@ Claude Code inside your Home Assistant sidebar: a browser terminal with the tool
 
 **Terminal**
 - Claude Code in a web terminal in the sidebar, starting in `/config`
+- GitHub Copilot CLI preinstalled too: start it from the session picker, or make it the default assistant
 - A persistent tmux session: close the tab or restart Home Assistant Core and you reattach to the same conversation
-- An optional session picker: new, continue, resume, custom flags, login helper, `gh` login, bash
+- An optional session picker: new, continue, resume, custom flags, login helper, `gh` login, Copilot sessions, bash
 - Copy and paste that work, including on phones, with a row of terminal keys above the on-screen keyboard
 - Paste, drop or upload images and other files (PDFs, text, YAML, logs…) for Claude to read
 - Voice input through your Home Assistant speech-to-text engine
@@ -60,6 +61,7 @@ It works without changing anything. Each option has a description in the **Confi
 - **Claude Code itself:** `use_persistent_claude` and `auto_update_claude_on_start` for an install kept in `/data`
 - **Panel:** `statusline`, `voice_stt_provider`, `voice_language` and `tmux_mouse`
 - **Home Assistant plugin for Claude:** `home_assistant_plugin` (on by default), the bundled plugin that teaches Claude current HA syntax and checks the YAML it writes
+- **GitHub Copilot CLI:** `default_assistant` (`claude` or `copilot`), `copilot_github_token` instead of the `/login` in Copilot, and `copilot_extra_args`. Copilot needs a GitHub Copilot subscription
 
 ## Security
 

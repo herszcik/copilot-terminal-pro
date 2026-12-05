@@ -1,16 +1,18 @@
 # Claude Terminal Pro
 
-An enhanced terminal interface for Anthropic's Claude Code CLI in Home Assistant.
+An enhanced terminal interface for Anthropic's Claude Code CLI, and optionally GitHub Copilot CLI, in Home Assistant.
 
 ## About
 
-Claude Terminal Pro is an enhanced fork of the original Claude Terminal add-on, providing a web-based terminal with Claude Code CLI pre-installed plus persistent package management capabilities. Access Claude's powerful AI capabilities directly from your Home Assistant dashboard with the added benefit of installing and persisting custom packages across restarts.
+Claude Terminal Pro is an enhanced fork of the original Claude Terminal add-on, providing a web-based terminal with Claude Code CLI and GitHub Copilot CLI pre-installed plus persistent package management capabilities. Access Claude's powerful AI capabilities directly from your Home Assistant dashboard with the added benefit of installing and persisting custom packages across restarts.
 
 ## Installation
 
 You need a Claude subscription that includes Claude Code, or an Anthropic Console
 account with API billing. Claude Code isn't included in the free Claude plan. See
 [Claude Code account requirements](https://code.claude.com/docs/en/quickstart).
+To use GitHub Copilot CLI instead of (or next to) Claude, you need a GitHub
+Copilot subscription; see [GitHub Copilot CLI](#github-copilot-cli).
 
 1. Add this repository to your Home Assistant add-on store:
    - Go to Settings → Add-ons → Add-on Store
@@ -27,7 +29,8 @@ The add-on offers several configuration options:
 
 ### Auto Launch Claude
 - **Default**: `true`
-- When enabled, Claude starts automatically when you open the terminal
+- When enabled, the assistant chosen in **Default Assistant** (Claude unless
+  you change it) starts automatically when you open the terminal
 - When disabled, shows an interactive session picker menu
 
 ### Working Directory
@@ -48,7 +51,9 @@ The add-on offers several configuration options:
 
 ### Dangerously Skip Permissions
 - **Default**: `false`
-- When enabled, Claude runs with `--dangerously-skip-permissions` flag
+- When enabled, Claude runs with `--dangerously-skip-permissions` flag, and
+  GitHub Copilot with `--allow-all` (its equivalent: no prompts for tools,
+  paths or URLs)
 - **⚠️ WARNING**: This gives Claude unrestricted file system access, and
   removes the last human checkpoint: a misunderstanding, or a prompt injection
   in any file or web page Claude reads, can change your configuration without
@@ -74,6 +79,33 @@ The add-on offers several configuration options:
 - Extra flags added to every Claude launch, e.g. `--model claude-sonnet-5-5`
 - Parsed like a shell command line, so quoting works:
   `--append-system-prompt 'be terse'` arrives as one argument
+
+### Default Assistant
+- **Default**: `claude`
+- `claude` or `copilot`: which assistant **Auto Launch Claude** starts when
+  the terminal opens, and which one pressing Enter in the session picker
+  starts. Both are always available in the session picker
+- `copilot` needs a GitHub Copilot subscription (see
+  [GitHub Copilot CLI](#github-copilot-cli)). If Copilot is missing from the
+  image, Claude starts instead and the add-on log says why
+
+### GitHub Copilot Token
+- **Default**: empty (log in once with `/login` inside Copilot)
+- A fine-grained personal access token with the **Copilot Requests**
+  permission, so Copilot works without the interactive login. Create one at
+  [github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new):
+  resource owner your personal account, then **Account permissions → Copilot
+  Requests**
+- Classic tokens (`ghp_…`) are not accepted by Copilot; the log warns about one
+- Passed to Copilot as `COPILOT_GITHUB_TOKEN`, so the `gh` CLI keeps its own
+  login. Masked in the UI and never logged, but stored in the add-on
+  configuration and in backups, like `claude_code_oauth_token`
+
+### Copilot Extra Args
+- **Default**: empty
+- Extra flags added to every Copilot launch, e.g. `--autopilot` or
+  `--no-auto-update`. Run `copilot --help` in the bash shell for the full list
+- Parsed like a shell command line, as for **Claude Extra Args**
 
 ### tmux Mouse Mode
 - **Default**: `false`
@@ -431,11 +463,13 @@ style is based on [susomejias/claude-statusline](https://github.com/susomejias/c
 
 ### Session Picker
 
-The session picker is the menu for starting Claude and the tools around it.
+The session picker is the menu for starting Claude, GitHub Copilot and the
+tools around them.
 
-- **`auto_launch_claude: true`** (the default): Claude starts as soon as you
-  open the terminal, and the picker appears when you exit Claude (`/exit`, or
-  Ctrl+C twice).
+- **`auto_launch_claude: true`** (the default): the default assistant (Claude,
+  or Copilot with `default_assistant: copilot`) starts as soon as you open the
+  terminal, and the picker appears when you exit it (`/exit`, or Ctrl+C
+  twice).
 - **`auto_launch_claude: false`**: the picker is the first thing you see.
 
 Whatever you start from the picker, you come back to it when that ends.
@@ -443,7 +477,7 @@ Whatever you start from the picker, you come back to it when that ends.
 ```text
 Claude Code version: 2.1.316 (Claude Code)
 
-Choose your Claude session type:
+Choose your session type:
 
   1) 🆕 New interactive session (default)
   2) ⏩ Continue most recent conversation (-c)
@@ -451,26 +485,33 @@ Choose your Claude session type:
   4) 🔧 Custom Claude command (manual flags)
   5) 🔐 Claude authentication helper
   6) 🐙 GitHub CLI login (gh auth)
-  7) 🔄 Update Claude Code (2.1.316, up to date)
-  8) 🐚 Drop to bash shell
-  9) ❌ Exit
+  7) 🛫 GitHub Copilot: new session
+  8) 🔁 GitHub Copilot: continue last session
+  9) 📂 GitHub Copilot: resume from session list
+  10) 🔄 Update Claude Code (2.1.316, up to date)
+  11) 🐚 Drop to bash shell
+  12) ❌ Exit
 ```
 
 | Option | What it does |
 | --- | --- |
-| 1 New interactive session | Starts `claude` in a new conversation. Pressing Enter on its own picks this. |
+| 1 New interactive session | Starts `claude` in a new conversation. Pressing Enter on its own picks this, unless `default_assistant` is `copilot`. |
 | 2 Continue most recent conversation | `claude -c`: reopens the latest conversation in the working directory with its full context |
 | 3 Resume from conversation list | `claude -r`: lists earlier conversations to pick from |
 | 4 Custom Claude command | Asks for your own arguments, e.g. `--model claude-sonnet-5-5` or `-p "summarise automations.yaml"` for a one-off answer. Empty input starts a new session. |
 | 5 Claude authentication helper | Other ways to log in when pasting the code into the terminal doesn't work: type the code in, or read it from `/config/auth-code.txt`, which the helper deletes after use. |
 | 6 GitHub CLI login | `gh auth login` by browser or personal access token, so Claude can use `gh` for issues and pull requests. The login is kept in `/data`. |
-| 7 Update Claude Code | Installs the latest Claude Code into `/data/npm` and shows whether an update is available (checked at most once an hour). Only shown with `use_persistent_claude: true`; without it, the options below move up one number. |
-| 8 Drop to bash shell | A plain shell in the working directory, for `ha`, `git`, `persist-install` and so on. `exit` returns to the menu. |
-| 9 Exit | Closes the picker and ends the terminal session. Reload the panel to start a new one. |
+| 7 GitHub Copilot: new session | Starts `copilot` in a new session. Pressing Enter on its own picks this with `default_assistant: copilot`. |
+| 8 GitHub Copilot: continue | `copilot --continue`: reopens the most recent Copilot session |
+| 9 GitHub Copilot: resume | `copilot --resume`: lists earlier Copilot sessions to pick from |
+| 10 Update Claude Code | Installs the latest Claude Code into `/data/npm` and shows whether an update is available (checked at most once an hour). Only shown with `use_persistent_claude: true`; without it, the options below move up one number. |
+| 11 Drop to bash shell | A plain shell in the working directory, for `ha`, `git`, `persist-install` and so on. `exit` returns to the menu. |
+| 12 Exit | Closes the picker and ends the terminal session. Reload the panel to start a new one. |
 
 Options 1 to 4 add the flags from your configuration: `enable_remote_control`,
 `claude_extra_args` and `dangerously_skip_permissions`. Option 4 shows them
-before it runs.
+before it runs. Options 7 to 9 add `copilot_extra_args`, and `--allow-all`
+with `dangerously_skip_permissions`.
 
 The terminal runs in a tmux session that outlives the browser tab. Closing the
 tab, or opening the panel on another device, reattaches to the same running
@@ -546,6 +587,48 @@ can't reach.
 Notifications are visible to every Home Assistant user, not only admins. The
 link alone can't log anyone in, since the code still has to be pasted into
 your terminal. No link is posted when you use `claude_code_oauth_token`.
+
+### GitHub Copilot CLI
+
+[GitHub Copilot CLI](https://github.com/github/copilot-cli) is installed next
+to Claude Code. It needs a GitHub Copilot subscription (Free, Pro, Pro+,
+Business or Enterprise; an organization can turn the CLI off), and every
+prompt uses one of your plan's premium requests.
+
+**Starting it**: pick 7, 8 or 9 in the session picker, run `copilot` in a
+shell, or set `default_assistant: copilot` to start it instead of Claude when
+the terminal opens.
+
+**Logging in**, one of:
+
+- Type `/login` in Copilot and follow the steps: it shows a code and a
+  github.com link to enter it at. The login is kept in `/data/home/.copilot`
+  and survives restarts and updates.
+- Set **GitHub Copilot Token** in the configuration (see above).
+
+**What the add-on sets up for Copilot**:
+
+- The working directory, `/data/uploads` (for files you paste, drop or
+  upload) and `--allow-all` with **Dangerously Skip Permissions**, as for
+  Claude
+- Personal instructions in `~/.copilot/copilot-instructions.md`: install
+  packages with `persist-install`, check the configuration with
+  `ha core check`, and how to reach the Home Assistant APIs. The add-on
+  refreshes this file on every start while its first line is the add-on's
+  marker comment. Delete that line to make the file yours: it is never
+  changed again
+- In `/config`, Copilot also reads a `CLAUDE.md` or `AGENTS.md` if you have one
+
+**Differences from Claude**:
+
+- The status line, the Home Assistant plugin, the login notification and
+  `🔗 Copy link` are for Claude only. Voice input, file uploads, the Files
+  sidebar and the phone key bar work with both
+- Copilot keeps itself up to date: newer versions are downloaded to
+  `/data/.cache/copilot`, which is left out of backups. Add
+  `--no-auto-update` to **Copilot Extra Args** to stay on the version in the
+  image
+- Copilot asks once per folder whether you trust it, and remembers the answer
 
 ### Common Commands
 

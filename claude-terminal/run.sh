@@ -945,6 +945,41 @@ build_claude_flags() {
     echo "$flags"
 }
 
+# Flags added to every Copilot launch, shell text like build_claude_flags.
+# --allow-all is Copilot's counterpart of --dangerously-skip-permissions:
+# --allow-all-tools alone still asks before it touches a path outside the
+# working directory.
+build_copilot_flags() {
+    local flags="--add-dir /data/uploads"
+    local extra
+
+    if [ "$(bashio::config 'dangerously_skip_permissions' 'false')" = "true" ]; then
+        flags="$flags --allow-all"
+    fi
+
+    extra=$(bashio::config 'copilot_extra_args' '') || extra=''
+    if [ -n "$extra" ] && [ "$extra" != "null" ]; then
+        flags="$flags $extra"
+    fi
+
+    echo "$flags"
+}
+
+# claude or copilot. The Copilot install is optional at build time, so a
+# missing binary falls back to Claude rather than leaving a dead terminal.
+get_default_assistant() {
+    local assistant
+    assistant=$(bashio::config 'default_assistant' 'claude') || assistant='claude'
+    if [ "$assistant" != "copilot" ]; then
+        echo "claude"
+    elif [ -x "${COPILOT_BIN:-/usr/local/bin/copilot}" ]; then
+        echo "copilot"
+    else
+        bashio::log.warning "default_assistant is copilot, but GitHub Copilot CLI is not installed; starting Claude instead"
+        echo "claude"
+    fi
+}
+
 # Directory the tmux session starts in. Defaults to /config; a path that
 # doesn't exist logs a warning and falls back, so a typo can't leave a dead
 # terminal. Claude asks its one-time folder-trust question per new directory.
@@ -973,6 +1008,41 @@ export_oauth_token() {
     fi
 }
 
+# Same for Copilot: COPILOT_GITHUB_TOKEN takes precedence over a /login
+# account and, unlike GH_TOKEN, leaves the gh CLI's own login alone.
+export_copilot_token() {
+    local token
+    token=$(bashio::config 'copilot_github_token' '') || token=''
+    if [ -n "$token" ] && [ "$token" != "null" ]; then
+        export COPILOT_GITHUB_TOKEN="$token"
+        bashio::log.info "COPILOT_GITHUB_TOKEN set from add-on configuration"
+        if [[ "$token" == ghp_* ]]; then
+            bashio::log.warning "copilot_github_token is a classic token (ghp_), which Copilot does not accept; use a fine-grained token with the Copilot Requests permission"
+        fi
+    fi
+}
+
+# Personal instructions for Copilot (~/.copilot/copilot-instructions.md):
+# persist-install, /config and the HA APIs. Refreshed on every start while
+# the file still starts with the add-on's marker line; once the user removes
+# that line (or replaces the file), it is theirs and never touched again.
+setup_copilot_instructions() {
+    local source="${COPILOT_INSTRUCTIONS_SOURCE:-/opt/copilot/copilot-instructions.md}"
+    local target="$HOME/.copilot/copilot-instructions.md"
+    local marker='<!-- Managed by the Claude Terminal Pro add-on'
+
+    [ -f "$source" ] || return 0
+    if [ -L "$target" ] || { [ -e "$target" ] && ! head -n 1 "$target" | grep -qF "$marker"; }; then
+        bashio::log.info "Copilot instructions: keeping your own $target"
+        return 0
+    fi
+    if mkdir -p "$(dirname "$target")" && cp "$source" "$target"; then
+        bashio::log.info "Copilot instructions installed: $target"
+    else
+        bashio::log.warning "Copilot instructions: could not write $target"
+    fi
+}
+
 # Say at boot what the launch flags mean, rather than leaving the user to
 # find out in the terminal. Nothing here is fatal.
 log_claude_flags() {
@@ -992,22 +1062,29 @@ log_claude_flags() {
     fi
 }
 
-# Determine Claude launch command based on configuration
-# Session picker handles its own loop, so Claude exiting returns to the menu (#6)
+# Determine the launch command based on configuration
+# Session picker handles its own loop, so the assistant exiting returns to the menu (#6)
 get_claude_launch_command() {
     local auto_launch_claude
-    local claude_flags
+    local assistant_name assistant_cmd start_cmd
 
     # Get configuration values
     auto_launch_claude=$(bashio::config 'auto_launch_claude' 'true') || auto_launch_claude='true'
-    claude_flags=$(build_claude_flags)
+    if [ "${DEFAULT_ASSISTANT:-$(get_default_assistant)}" = "copilot" ]; then
+        assistant_name="GitHub Copilot"
+        assistant_cmd="${COPILOT_BIN:-/usr/local/bin/copilot} $(build_copilot_flags)"
+    else
+        assistant_name="Claude"
+        assistant_cmd="/usr/local/bin/claude $(build_claude_flags)"
+    fi
+    start_cmd="clear && echo 'Welcome to Claude Terminal!' && echo '' && echo 'Starting ${assistant_name}...' && sleep 1 && ${assistant_cmd}"
 
     if [ "$auto_launch_claude" = "true" ]; then
-        # Auto-launch Claude first, then fall back to session picker on exit
+        # Auto-launch the assistant first, then fall back to session picker on exit
         if [ -f /usr/local/bin/claude-session-picker ]; then
-            echo "clear && echo 'Welcome to Claude Terminal!' && echo '' && echo 'Starting Claude...' && sleep 1 && /usr/local/bin/claude ${claude_flags}; /usr/local/bin/claude-session-picker"
+            echo "${start_cmd}; /usr/local/bin/claude-session-picker"
         else
-            echo "clear && echo 'Welcome to Claude Terminal!' && echo '' && echo 'Starting Claude...' && sleep 1 && /usr/local/bin/claude ${claude_flags}"
+            echo "${start_cmd}"
         fi
     else
         # Show interactive session picker (has its own while-true loop)
@@ -1015,7 +1092,7 @@ get_claude_launch_command() {
             echo "clear && /usr/local/bin/claude-session-picker"
         else
             bashio::log.warning "Session picker not found, falling back to auto-launch"
-            echo "clear && echo 'Welcome to Claude Terminal!' && echo '' && echo 'Starting Claude...' && sleep 1 && /usr/local/bin/claude ${claude_flags}"
+            echo "${start_cmd}"
         fi
     fi
 }
@@ -1133,11 +1210,20 @@ start_web_terminal() {
     bashio::log.info "ANTHROPIC_CONFIG_DIR=${ANTHROPIC_CONFIG_DIR}"
     bashio::log.info "HOME=${HOME}"
 
-    # Shared with the session picker, which launches Claude itself
+    # Shared with the session picker, which launches Claude and Copilot itself
     export_oauth_token
+    export_copilot_token
     export CLAUDE_FLAGS
     CLAUDE_FLAGS=$(build_claude_flags)
     log_claude_flags "$CLAUDE_FLAGS"
+    export COPILOT_FLAGS
+    COPILOT_FLAGS=$(build_copilot_flags)
+    if [[ "$COPILOT_FLAGS" == *"--allow-all"* ]]; then
+        bashio::log.warning "Copilot will run with --allow-all (no permission prompts for tools, paths or URLs)"
+    fi
+    export DEFAULT_ASSISTANT
+    DEFAULT_ASSISTANT=$(get_default_assistant)
+    bashio::log.info "Default assistant: ${DEFAULT_ASSISTANT}"
     export CLAUDE_WORKDIR
     CLAUDE_WORKDIR=$(get_working_directory)
     bashio::log.info "Working directory: ${CLAUDE_WORKDIR}"
@@ -1149,7 +1235,7 @@ start_web_terminal() {
     # Log the configuration being used
     local auto_launch_claude
     auto_launch_claude=$(bashio::config 'auto_launch_claude' 'true') || auto_launch_claude='true'
-    bashio::log.info "Auto-launch Claude: ${auto_launch_claude}"
+    bashio::log.info "Auto-launch ${DEFAULT_ASSISTANT}: ${auto_launch_claude}"
 
     # Start the image upload service first
     start_image_service
@@ -1222,6 +1308,7 @@ main() {
     setup_session_picker
     setup_statusline
     trust_upload_dir
+    setup_copilot_instructions
     setup_persistent_packages
     check_persisted_alpine_release
     run_init_commands

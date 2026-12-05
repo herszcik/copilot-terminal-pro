@@ -24,11 +24,17 @@ config_remote_control=false
 config_extra_args=''
 config_working_directory=''
 config_auto_launch=true
+config_default_assistant=''
+config_copilot_extra_args=''
+config_copilot_token=''
 bashio::config() {
     case "$1" in
         dangerously_skip_permissions) printf '%s\n' "$config_dangerous" ;;
         enable_remote_control) printf '%s\n' "$config_remote_control" ;;
         claude_extra_args) printf '%s\n' "$config_extra_args" ;;
+        default_assistant) printf '%s\n' "${config_default_assistant:-${2:-}}" ;;
+        copilot_extra_args) printf '%s\n' "$config_copilot_extra_args" ;;
+        copilot_github_token) printf '%s\n' "$config_copilot_token" ;;
         working_directory) printf '%s\n' "$config_working_directory" ;;
         auto_launch_claude) printf '%s\n' "$config_auto_launch" ;;
         tmux_mouse) printf '%s\n' "$config_tmux_mouse" ;;
@@ -231,6 +237,58 @@ if [ ! -f /usr/local/bin/claude-session-picker ]; then
 fi
 config_dangerous=false; config_remote_control=false; config_extra_args=''
 
+# Copilot: same uploads folder, --allow-all for the dangerous option, and its
+# own extra args, parsed once like Claude's
+[ "$(build_copilot_flags)" = "--add-dir /data/uploads" ] || fail "Copilot flags without options"
+config_dangerous=true
+config_copilot_extra_args="--agent 'my agent'"
+got=$(eval "argv_dump $(build_copilot_flags)")
+[ "$got" = "[--add-dir][/data/uploads][--allow-all][--agent][my agent]" ] || \
+    fail "Copilot flags must parse into the expected argv, got: $got"
+config_dangerous=false; config_copilot_extra_args=''
+
+# default_assistant: copilot starts Copilot, but only when it is installed
+COPILOT_BIN="$tmp_dir/copilot"
+config_default_assistant=copilot
+[ "$(get_default_assistant 2>/dev/null)" = claude ] || fail "a missing Copilot binary must fall back to Claude"
+[[ "$(get_claude_launch_command 2>/dev/null)" == *"/usr/local/bin/claude --add-dir"* ]] || \
+    fail "the fallback must launch Claude"
+printf '#!/bin/sh\n' > "$COPILOT_BIN"
+chmod +x "$COPILOT_BIN"
+[ "$(get_default_assistant)" = copilot ] || fail "default_assistant copilot"
+launch=$(get_claude_launch_command)
+[[ "$launch" == *"Starting GitHub Copilot..."*"$COPILOT_BIN --add-dir /data/uploads"* ]] || \
+    fail "auto-launch must start Copilot, got: $launch"
+[[ "$launch" != *"/usr/local/bin/claude "* ]] || fail "Copilot auto-launch must not start Claude"
+config_default_assistant=whatever
+[ "$(get_default_assistant)" = claude ] || fail "an unknown default_assistant means Claude"
+config_default_assistant=''
+unset COPILOT_BIN
+
+# The Copilot token reaches the session through the environment
+unset COPILOT_GITHUB_TOKEN
+export_copilot_token
+[ -z "${COPILOT_GITHUB_TOKEN:-}" ] || fail "no token configured, none exported"
+config_copilot_token='github_pat_example'
+export_copilot_token
+[ "${COPILOT_GITHUB_TOKEN:-}" = github_pat_example ] || fail "copilot_github_token must be exported"
+config_copilot_token=''; unset COPILOT_GITHUB_TOKEN
+
+# Copilot instructions: installed and refreshed while the marker line is
+# there, never replaced once the user has taken the file over
+COPILOT_INSTRUCTIONS_SOURCE="$repo_root/claude-terminal/copilot/copilot-instructions.md"
+instructions="$HOME/.copilot/copilot-instructions.md"
+rm -rf "$HOME/.copilot"
+setup_copilot_instructions
+cmp -s "$COPILOT_INSTRUCTIONS_SOURCE" "$instructions" || fail "Copilot instructions not installed"
+printf 'old managed copy\n' >> "$instructions"
+setup_copilot_instructions
+cmp -s "$COPILOT_INSTRUCTIONS_SOURCE" "$instructions" || fail "a managed copy must be refreshed"
+printf '# my own instructions\n' > "$instructions"
+setup_copilot_instructions
+[ "$(cat "$instructions")" = '# my own instructions' ] || fail "the user's own instructions must be kept"
+unset COPILOT_INSTRUCTIONS_SOURCE
+
 # Working directory: default, existing path, and a typo falls back
 [ "$(get_working_directory)" = "/config" ] || fail "working_directory should default to /config"
 config_working_directory="$tmp_dir"
@@ -253,10 +311,15 @@ grep -q 'new-session -s claude -c "${CLAUDE_WORKDIR:-/config}"' "$TMUX_WRAPPER_P
     grep -qx 'set -g mouse off' "$HOME/.tmux.conf"
     [ "$(get_working_directory)" = "/config" ]
     [ "$(build_claude_flags)" = "--add-dir /data/uploads" ]
+    [ "$(build_copilot_flags)" = "--add-dir /data/uploads" ]
+    [ "$(get_default_assistant)" = claude ]
     [[ "$(get_claude_launch_command)" == *"/usr/local/bin/claude"* ]]
     unset CLAUDE_CODE_OAUTH_TOKEN
     export_oauth_token
     [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]
+    unset COPILOT_GITHUB_TOKEN
+    export_copilot_token
+    [ -z "${COPILOT_GITHUB_TOKEN:-}" ]
     echo survived > "$tmp_dir/option-reads"
 ) &
 wait $! || true
