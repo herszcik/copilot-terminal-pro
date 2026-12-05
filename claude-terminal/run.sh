@@ -285,6 +285,11 @@ set -g get-clipboard off
 # ttyd's frontend always accepts it, so declare it instead of trusting terminfo.
 set -as terminal-features ',*:clipboard'
 
+# ttyd's xterm.js draws 24-bit colour, but its TERM (xterm-256color) doesn't
+# say so. Without RGB tmux would squash colours to 256, and Copilot falls back
+# to its 16-colour palette: no prompt highlight or code backgrounds.
+set -as terminal-features ',xterm*:RGB'
+
 # Large scrollback buffer
 set -g history-limit 50000
 
@@ -519,6 +524,25 @@ apply_statusline_setting() {
     fi
     rm -f "$tmp"
     return 0
+}
+
+# Show each edit's diff (red and green lines) in the timeline, as Claude Code
+# did, instead of only "Edited 1 file +2 -1". Ctrl+O cycles collapsed, groups
+# and details and saves the choice, so only a missing setting is filled in.
+setup_copilot_display() {
+    local settings_file="${COPILOT_SETTINGS_FILE:-$HOME/.copilot/settings.json}"
+    local tmp
+
+    mkdir -p "$(dirname "$settings_file")"
+    [ -s "$settings_file" ] || printf '{}\n' > "$settings_file"
+    tmp=$(mktemp "$settings_file.XXXXXX")
+    if ! jq 'if .timelineExpansion == null then .timelineExpansion = "details" else . end' \
+        "$settings_file" > "$tmp" 2>/dev/null; then
+        rm -f "$tmp"
+        bashio::log.warning "Copilot display: $settings_file is not valid JSON, leaving it alone"
+        return 0
+    fi
+    mv -f "$tmp" "$settings_file"
 }
 
 # permission_mode manual and assisted set Copilot's defaultPermissionMode:
@@ -995,6 +1019,7 @@ main() {
     setup_session_picker
     setup_statusline
     setup_permission_mode
+    setup_copilot_display
     setup_copilot_instructions
     setup_copilot_skills
     setup_persistent_packages

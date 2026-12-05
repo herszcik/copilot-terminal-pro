@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.1.1
+
+### 🛠️ Improvement - Colours and Diffs Like Claude Terminal Pro
+- **Full colour in the terminal**: tmux now tells Copilot that the browser terminal shows 24-bit colour. Before, Copilot fell back to 16 colours; now it uses its whole theme: highlighted prompts, inline code on a background, and clearer green and red
+- **Edits show their diff**: Copilot's timeline now opens each step to its output, so a file edit shows its red and green diff lines, as Claude Code did, instead of only "Edited 1 file +2 -1". The add-on sets `timelineExpansion: details` only when it isn't set; **Ctrl+O** switches between collapsed, groups and details, and Copilot keeps your choice
+- Copilot colours the diff text but, unlike Claude Code, puts no background behind the lines
+
 ## 3.1.0
 
 ### ✨ New Feature - Approval Mode at Start

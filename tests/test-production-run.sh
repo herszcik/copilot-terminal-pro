@@ -73,6 +73,8 @@ if command -v tmux >/dev/null && tmux -L gc-check -f /dev/null start-server \; s
 fi
 grep -qx "set -as terminal-features ',\*:clipboard'" "$HOME/.tmux.conf" || \
     fail "tmux must advertise the clipboard capability so OSC 52 reaches ttyd"
+grep -qx "set -as terminal-features ',xterm\*:RGB'" "$HOME/.tmux.conf" || \
+    fail "tmux must advertise 24-bit colour so Copilot uses its full theme"
 
 # ~/.tmux.conf is rewritten on every start, so user settings live in
 # ~/.tmux.local.conf. It must be sourced last, or the defaults would win.
@@ -243,6 +245,17 @@ config_permission_mode=''
 setup_permission_mode
 [ "$(jq -r .defaultPermissionMode "$settings")" = manual ] || fail "back to manual must write manual"
 [ "$(cat "$HOME/.copilot/.addon-permission-mode")" = manual ] || fail "the option must be recorded"
+
+# Diffs in the timeline: details unless the user picked a level with Ctrl+O
+rm -f "$settings"
+setup_copilot_display
+[ "$(jq -r .timelineExpansion "$settings")" = details ] || fail "a new settings.json must get timelineExpansion details"
+printf '{"timelineExpansion":"collapsed","model":"auto"}\n' > "$settings"
+setup_copilot_display
+[ "$(jq -c . "$settings")" = '{"timelineExpansion":"collapsed","model":"auto"}' ] || fail "a Ctrl+O choice must be kept"
+printf '{ broken' > "$settings"
+setup_copilot_display
+[ "$(cat "$settings")" = '{ broken' ] || fail "invalid JSON must be left alone"
 
 # Working directory: default, existing path, and a typo falls back
 [ "$(get_working_directory)" = "/config" ] || fail "working_directory should default to /config"

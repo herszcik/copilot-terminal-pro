@@ -146,6 +146,18 @@ The add-on offers several configuration options:
 - `~/.tmux.conf` is rewritten from the add-on's options on every start, so edits there don't last. Put your settings in `~/.tmux.local.conf` (`/data/home/.tmux.local.conf`) instead: it's read last, so it wins over the add-on's defaults (including **tmux Mouse Mode**) and survives restarts and updates
 - Restart the add-on, or run `tmux source-file ~/.tmux.conf`, to apply a change
 
+### Colours and Diffs
+- The terminal shows 24-bit colour (tmux is told that ttyd supports it), so
+  Copilot uses its full theme: highlighted prompts, code with a background,
+  and red and green diff lines. `/settings theme` picks another palette
+  (`default`, `github`, `dim`, `high-contrast`, `colorblind`)
+- Each edit shows its diff in the timeline, as in Claude Code. The add-on sets
+  Copilot's `timelineExpansion` to `details` when you haven't chosen one.
+  **Ctrl+O** switches between collapsed (one line per step, e.g. "Edited 1
+  file +2 -1"), groups and details, and Copilot remembers your choice
+- Copilot colours the diff text; unlike Claude Code it has no green or red
+  background behind the lines and no line numbers
+
 ### New Line Key
 - The browser terminal can't send Shift+Enter on its own, so the panel types
   Ctrl+J for **Shift+Enter** (and for the phone key bar's **⇧↵**), which
