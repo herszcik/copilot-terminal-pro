@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.3
+
+### 🛠️ Improvement - New Icon
+- **The add-on's icon and logo are no longer Anthropic's orange spark**: a new, original icon (a robot with goggles and a `>_` prompt on a purple-to-blue square) replaces `icon.png` and `logo.png` in the add-on store and the README. It is not GitHub's Copilot logo: this add-on is unofficial
+
 ## 3.0.2
 
 ### ✨ New Feature - Backups Before Copilot Changes a File
