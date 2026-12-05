@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.6.3
+
+### ✨ New Feature - Status Line in Copilot
+- **The Home Assistant status line now also shows under GitHub Copilot's prompt**: Copilot CLI reads a custom status line from `~/.copilot/settings.json` with the same `statusLine` setting as Claude Code, so the add-on sets the same `ha-statusline` script there, with the same rules: only when there is none or it is ours, and `off` removes only ours
+  - It also turns on Copilot's `footer.showCustom`, without which Copilot doesn't draw a custom status line. A `false` you set yourself is kept
+  - The context piece reads Copilot's current context (`current_context_used_percentage`), not its cumulative total
+  - The `statusline` option covers both; usage, duration, lines and tokens stay empty in Copilot, which doesn't report them
+
 ## 2.6.2
 
 ### 🛠️ Improvement - New Name in the Panel

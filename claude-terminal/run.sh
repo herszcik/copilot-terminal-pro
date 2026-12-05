@@ -716,15 +716,17 @@ trust_upload_dir() {
 # battery or a device that is often off). Empty means the default layout,
 # off turns it off.
 # The script is always installed, so a status line of your own can include
-# the home with `ha-statusline --home`. ~/.claude/settings.json only gets our
-# statusLine when it has none or already has ours: one made with /statusline
-# or by hand is never replaced, and off only removes ours.
+# the home with `ha-statusline --home`. ~/.claude/settings.json and
+# ~/.copilot/settings.json only get our statusLine when they have none or
+# already have ours: one made with /statusline or by hand is never replaced,
+# and off only removes ours.
 setup_statusline() {
     local script_source="${HA_STATUSLINE_SOURCE:-/opt/scripts/ha-statusline.sh}"
     local script_bin="${HA_STATUSLINE_BIN:-/usr/local/bin/ha-statusline}"
     local config_file="${HA_STATUSLINE_CONFIG:-/data/.config/ha-statusline.json}"
     local settings_file="${CLAUDE_SETTINGS_FILE:-$HOME/.claude/settings.json}"
-    local items item label entity_id segments current tmp enabled=true
+    local copilot_settings_file="${COPILOT_SETTINGS_FILE:-$HOME/.copilot/settings.json}"
+    local items item label entity_id segments enabled=true
     local layout='[]' exclude='[]'
 
     if [ -f "$script_source" ]; then
@@ -776,6 +778,19 @@ setup_statusline() {
         bashio::log.warning "Status line: could not write $config_file"
     fi
 
+    apply_statusline_setting "$settings_file" "$script_bin" "$enabled" Claude
+    # Copilot CLI reads the same statusLine object, and session JSON with the
+    # same model/workspace/context_window fields, from ~/.copilot/settings.json
+    apply_statusline_setting "$copilot_settings_file" "$script_bin" "$enabled" Copilot
+    return 0
+}
+
+# apply_statusline_setting <settings.json> <script> <true|false> <label>
+# Sets statusLine to our script when the file has none or already has ours,
+# and removes ours when turned off. Anything else is the user's and is kept.
+apply_statusline_setting() {
+    local settings_file="$1" script_bin="$2" enabled="$3" label="$4" current tmp
+
     mkdir -p "$(dirname "$settings_file")"
     if [ ! -s "$settings_file" ]; then
         [ "$enabled" = true ] || return 0
@@ -790,16 +805,19 @@ setup_statusline() {
     if [ "$enabled" != true ]; then
         if [ "$current" = "$script_bin" ]; then
             jq 'del(.statusLine)' "$settings_file" > "$tmp" && mv -f "$tmp" "$settings_file"
-            bashio::log.info "Home Assistant status line turned off"
+            bashio::log.info "Home Assistant status line turned off ($label)"
         fi
     elif [ -z "$current" ] || [ "$current" = "$script_bin" ]; then
-        jq --arg cmd "$script_bin" \
-            '.statusLine = {type: "command", command: $cmd, padding: 0, refreshInterval: 30}' \
+        # footer.showCustom: Copilot draws a custom status line only with it on.
+        # Claude ignores the key; a user's explicit false is kept.
+        jq --arg cmd "$script_bin" --arg who "$label" \
+            '.statusLine = {type: "command", command: $cmd, padding: 0, refreshInterval: 30}
+             | if $who == "Copilot" and .footer.showCustom == null then .footer.showCustom = true else . end' \
             "$settings_file" > "$tmp" && mv -f "$tmp" "$settings_file"
-        bashio::log.info "Home Assistant status line enabled"
+        bashio::log.info "Home Assistant status line enabled ($label)"
     else
         # Not the command itself: it may carry a token in its arguments
-        bashio::log.info "Status line: keeping your own. Add the home to it with: ha-statusline --home"
+        bashio::log.info "Status line ($label): keeping your own. Add the home to it with: ha-statusline --home"
     fi
     rm -f "$tmp"
     return 0

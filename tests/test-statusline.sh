@@ -98,6 +98,11 @@ out=$("$script" <<< "$claude_json" | strip_ansi)
 out=$(jq -c 'del(.rate_limits) | .cost.total_cost_usd = 0.4213' <<< "$claude_json" | "$script" | strip_ansi)
 [[ "$(sed -n 1p <<< "$out")" == *'│ $0.42' ]] || fail "cost not shown: $(sed -n 1p <<< "$out")"
 
+# Copilot sends the current context apart from its cumulative used_percentage
+out=$(jq -c '.context_window = {current_context_used_percentage: 20, used_percentage: 90}' <<< "$claude_json" \
+    | "$script" | strip_ansi)
+[[ "$(sed -n 1p <<< "$out")" == "Opus │ ✍️  80% │"* ]] || fail "Copilot context: $(sed -n 1p <<< "$out")"
+
 # A new session: empty pieces disappear
 out=$("$script" < /dev/null | strip_ansi)
 [ "$(sed -n 1p <<< "$out")" = "Claude │ ✍️  100%" ] || fail "empty input line 1: $(sed -n 1p <<< "$out")"
@@ -179,6 +184,15 @@ setup_statusline
 [ "$(jq -r '.statusLine.command' "$settings")" = "$HA_STATUSLINE_BIN" ] || fail "status line not added"
 [ "$(jq -r '.statusLine.refreshInterval' "$settings")" = 30 ] || fail "refreshInterval not set"
 [ "$(jq -c '.layout' "$HA_STATUSLINE_CONFIG")" = null ] || fail "empty option should mean the default layout"
+
+# Copilot CLI gets the same status line, plus footer.showCustom it needs to draw it
+copilot_settings="$HOME/.copilot/settings.json"
+[ "$(jq -r '.statusLine.command' "$copilot_settings")" = "$HA_STATUSLINE_BIN" ] || fail "Copilot status line not added"
+[ "$(jq -r '.footer.showCustom' "$copilot_settings")" = true ] || fail "Copilot footer.showCustom not turned on"
+[ "$(jq -r 'has("footer")' "$settings")" = false ] || fail "Claude's settings must not get Copilot's footer key"
+jq '.footer.showCustom = false' "$copilot_settings" > "$copilot_settings.new" && mv "$copilot_settings.new" "$copilot_settings"
+setup_statusline
+[ "$(jq -r '.footer.showCustom' "$copilot_settings")" = false ] || fail "the user's footer.showCustom false must be kept"
 
 # A missing option (bashio prints "null") is the default too
 config_statusline=null

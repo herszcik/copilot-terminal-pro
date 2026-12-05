@@ -361,9 +361,9 @@ and updates.
 
 ### Home Assistant Status Line
 
-A status bar under Claude's prompt for the session and the home. The default
-is two short lines that fit a phone. Each piece hides itself when there's
-nothing to say, so on a quiet day it looks like this:
+A status bar under Claude's and GitHub Copilot's prompt for the session and
+the home. The default is two short lines that fit a phone. Each piece hides
+itself when there's nothing to say, so on a quiet day it looks like this:
 
 ```text
 Opus 5.5 │ ✍️  37% │ config (main*) │ 5h 62% │ 7d 81%
@@ -453,6 +453,12 @@ settings at it. The add-on never replaces a status line you made: it only sets
 up its own when there is none, and `off` only removes its own.
 `ha-statusline --home` prints the home pieces on one line for your script.
 `ha-statusline --refresh` fetches the data now and prints any error.
+
+**In Copilot** the same status line is set in `~/.copilot/settings.json`, under
+the same rules, together with `footer.showCustom`, which Copilot needs to draw
+it (a `false` you set is kept). The model, context and folder pieces use
+Copilot's session data; `usage`, `duration`, `lines` and `tokens` have nothing
+to show there. Copilot's own `/statusline` chooses what else its footer shows.
 
 Home Assistant is never queried while the line is drawn. A background refresh
 reads the states every 30 seconds, and the backups, disk and repairs every 5
@@ -621,8 +627,8 @@ the terminal opens.
 
 **Differences from Claude**:
 
-- The status line, the Home Assistant plugin, the login notification and
-  `🔗 Copy link` are for Claude only. Voice input, file uploads, the Files
+- The Home Assistant plugin, the login notification and `🔗 Copy link` are
+  for Claude only. The status line, voice input, file uploads, the Files
   sidebar and the phone key bar work with both
 - Copilot keeps itself up to date: newer versions are downloaded to
   `/data/.cache/copilot`, which is left out of backups. Add

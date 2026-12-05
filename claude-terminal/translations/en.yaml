@@ -86,7 +86,8 @@ configuration:
   statusline:
     name: Status line
     description: >-
-      The bar under Claude's prompt, one piece per line in display order.
+      The bar under Claude's and Copilot's prompt, one piece per line in
+      display order.
       Claude: model, context, folder, duration, lines, usage, tokens. Home:
       alerts, repairs, automations, backup, disk, core, updates, unavailable,
       battery, people, weather. Add an entity as sensor.x or CO2=sensor.x,
