@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.4
+
+### ✨ New Feature - Plan Credits in the Footer
+- **Your plan's credits for the month are shown above the prompt**, as in VS Code: `Plan: 8,980/20,000 (44% used) · Session: 0.08 AIC used`. The add-on turns on Copilot's `footer.showQuota` (off by default in Copilot) together with the status line. A `false` you set is kept
+- The status line's `usage` piece still shows this session's credits (`AIC 0.08`)
+
+### 🐛 Bug Fix - Stray Characters in the Status Line
+- **The status line no longer leaves pieces of the previous line behind** (`91%7%`, `AIC 0  .14`): the context piece started with ✍️, which Copilot counts as two columns and the browser terminal as one, so every redraw was off by a column. It now reads `ctx 91%`
+
 ## 3.0.3
 
 ### 🛠️ Improvement - New Icon

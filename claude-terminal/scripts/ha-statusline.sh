@@ -5,7 +5,7 @@
 #
 # Default layout, two short lines (each piece hides itself when there's
 # nothing to say):
-#   GPT-6 Luna │ ✍️  63% │ config (main*) │ AIC 0.42
+#   GPT-6 Luna │ ctx 63% │ config (main*) │ AIC 0.42
 #   🏠 🚨 Kitchen smoke │ 💾 9d │ 🔋 Door sensor          (or just 🏠 ✓)
 #
 # Pieces, in the order you list them in the add-on's statusline option
@@ -282,10 +282,11 @@ render() {
         def seg:
           if .s == "model" then ($c.model.display_name // "Copilot" | clean | blue)
           elif .s == "context" then
-            # Two spaces: xterm.js gives ✍️ one cell but draws it across two
-            # Copilot reports the current context separately from its cumulative total
+            # Copilot reports the current context separately from its cumulative total.
+            # No emoji: Copilot counts ✍️ (U+270D + VS16) as two columns and
+            # xterm.js as one, so every redraw left stray characters behind
             ((($c.context_window.current_context_used_percentage // $c.context_window.used_percentage) // 0) | floor) as $u
-            | "✍️  " + ("\(100 - $u)%" | by_pct($u))
+            | ("ctx " | dim) + ("\(100 - $u)%" | by_pct($u))
           elif .s == "folder" then
             (($c.workspace.current_dir // $c.cwd // "") | clean | split("/") | last // "") as $d
             | if $d == "" then empty

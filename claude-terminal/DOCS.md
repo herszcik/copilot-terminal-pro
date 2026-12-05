@@ -351,7 +351,7 @@ is two short lines that fit a phone. Each piece hides itself when there's
 nothing to say, so on a quiet day it looks like this:
 
 ```text
-GPT-6 Luna │ ✍️  63% │ config (main*) │ AIC 0.42
+GPT-6 Luna │ ctx 63% │ config (main*) │ AIC 0.42
 🏠 ✓
 ```
 
@@ -364,9 +364,18 @@ When something needs a look, the home line says what:
 To try it in a shell: `ha-statusline --preview`.
 
 The add-on sets it as `statusLine` in `~/.copilot/settings.json`, together
-with `footer.showCustom`, which Copilot needs to draw it (a `false` you set is
-kept). Copilot's own `/statusline` command chooses which of its built-in items
-the footer shows next to it.
+with `footer.showCustom`, which Copilot needs to draw it, and
+`footer.showQuota`, which adds your plan's credits for the month to Copilot's
+own footer line above the prompt, as VS Code shows them:
+
+```text
+/config [⎇ main*]      Plan: 8,980/20,000 (44% used) · Session: 0.08 AIC used
+```
+
+A `false` you set for either is kept. The plan line isn't shown with custom
+model providers, and the reset date isn't shown (plans reset on the 1st of the
+month). Copilot's own `/statusline` command chooses which of its built-in items
+the footer shows.
 
 **Pieces.** The `statusline` option is a list of pieces, in display order.
 Leave it empty for the layout above, which is `model context folder usage`,
@@ -375,7 +384,7 @@ a new line, then `alerts repairs automations backup disk core updates battery`.
 | Piece | Shows | When |
 | --- | --- | --- |
 | `model` | Model name | Always |
-| `context` | ✍️ share of the context window left (green → orange → yellow → red) | Always |
+| `context` | `ctx`: share of the context window left (green → orange → yellow → red) | Always |
 | `folder` | Folder and git branch, `*` with uncommitted changes | In a folder |
 | `duration` | Session time | After a minute |
 | `lines` | Lines added and removed | Once Copilot edits |

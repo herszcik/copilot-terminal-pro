@@ -88,7 +88,7 @@ session_json=$(jq -nc --arg d "$tmp_dir" '{model: {id: "auto", display_name: "GP
     ai_used: {total_nano_aiu: 154274750, formatted: "0.15"}}')
 out=$("$script" <<< "$session_json" | strip_ansi)
 [ "$(wc -l <<< "$out")" -eq 2 ] || fail "expected two lines: $out"
-[ "$(sed -n 1p <<< "$out")" = "GPT-6 Luna │ ✍️  37% │ $(basename "$tmp_dir") │ AIC 0.15" ] || \
+[ "$(sed -n 1p <<< "$out")" = "GPT-6 Luna │ ctx 37% │ $(basename "$tmp_dir") │ AIC 0.15" ] || \
     fail "line 1 wrong: $(sed -n 1p <<< "$out")"
 [[ "$(sed -n 2p <<< "$out")" == "🏠 🚨 Kitchen smoke │ 🩺 multiple data disks"* ]] || fail "line 2 wrong: $(sed -n 2p <<< "$out")"
 [[ "$out" != *"👥"* && "$out" != *"☀"* && "$out" != *"unavailable"* ]] || \
@@ -106,7 +106,7 @@ rm -f "$HA_STATUSLINE_CONFIG"
 
 # A new session: empty pieces disappear
 out=$("$script" < /dev/null | strip_ansi)
-[ "$(sed -n 1p <<< "$out")" = "Copilot │ ✍️  100%" ] || fail "empty input line 1: $(sed -n 1p <<< "$out")"
+[ "$(sed -n 1p <<< "$out")" = "Copilot │ ctx 100%" ] || fail "empty input line 1: $(sed -n 1p <<< "$out")"
 [ "$(wc -l <<< "$out")" -eq 2 ] || fail "expected the session line and the home line: $out"
 
 # A line that only has session pieces with nothing to say is dropped
@@ -188,6 +188,10 @@ setup_statusline
 
 # Copilot only draws a custom status line with footer.showCustom on
 [ "$(jq -r '.footer.showCustom' "$settings")" = true ] || fail "footer.showCustom not turned on"
+[ "$(jq -r '.footer.showQuota' "$settings")" = true ] || fail "footer.showQuota (the plan's credits) not turned on"
+jq '.footer.showQuota = false' "$settings" > "$settings.new" && mv "$settings.new" "$settings"
+setup_statusline
+[ "$(jq -r '.footer.showQuota' "$settings")" = false ] || fail "the user's footer.showQuota false must be kept"
 jq '.footer.showCustom = false' "$settings" > "$settings.new" && mv "$settings.new" "$settings"
 setup_statusline
 [ "$(jq -r '.footer.showCustom' "$settings")" = false ] || fail "the user's footer.showCustom false must be kept"

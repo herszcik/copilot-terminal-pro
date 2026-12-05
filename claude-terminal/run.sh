@@ -504,10 +504,13 @@ apply_statusline_setting() {
         fi
     elif [ -z "$current" ] || [ "$current" = "$script_bin" ]; then
         # footer.showCustom: Copilot draws a custom status line only with it
-        # on. A false the user set is kept.
+        # on. footer.showQuota: the plan's credits used this month, as VS Code
+        # shows them ("Plan: 8,560/20,000 (42% used)"); off by default in
+        # Copilot. A false the user set is kept for either.
         jq --arg cmd "$script_bin" \
             '.statusLine = {type: "command", command: $cmd, padding: 0, refreshInterval: 30}
-             | if .footer.showCustom == null then .footer.showCustom = true else . end' \
+             | if .footer.showCustom == null then .footer.showCustom = true else . end
+             | if .footer.showQuota == null then .footer.showQuota = true else . end' \
             "$settings_file" > "$tmp" && mv -f "$tmp" "$settings_file"
         bashio::log.info "Home Assistant status line enabled"
     else
