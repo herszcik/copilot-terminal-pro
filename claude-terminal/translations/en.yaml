@@ -28,18 +28,27 @@ configuration:
       picker or /login in Copilot. Never logged, but stored in the add-on
       configuration and in backups. Classic ghp_ tokens are not accepted, and
       an organization's Copilot Business plan may not allow these tokens.
-  allow_all:
-    name: Allow everything without asking (dangerous)
+  permission_mode:
+    name: Approval mode at start
     description: >-
-      Run Copilot with --allow-all: it runs commands, edits files and opens
-      URLs as root without asking first. A mistake, or a prompt injection in
-      anything Copilot reads, can change your configuration. See Security in
-      the Documentation tab.
+      How Copilot asks before it runs commands, edits files or opens URLs.
+      manual: asks before every command or edit. assisted: an AI safety check approves what it
+      judges safe and asks about the rest (not a security boundary).
+      allow-all: never asks (dangerous: it acts as root, and a prompt
+      injection in anything it reads can change your configuration). Change
+      it during a session with /permissions.
+  copilot_model:
+    name: Default model
+    description: >-
+      The model new sessions start with, e.g. gpt-6.1-sol or mai-code-2.
+      Empty: Copilot's default (auto). Type /model in Copilot to see the
+      models your plan offers; a name that isn't available makes every
+      prompt fail. Bigger models use many more AI credits per prompt.
   copilot_extra_args:
     name: Extra Copilot arguments
     description: >-
-      Flags added to every Copilot launch, e.g. --autopilot or --model
-      followed by a name from /model. Quoting works as in a shell.
+      Flags added to every Copilot launch, e.g. --autopilot. Quoting works as
+      in a shell.
   copilot_auto_update:
     name: Update Copilot automatically
     description: >-

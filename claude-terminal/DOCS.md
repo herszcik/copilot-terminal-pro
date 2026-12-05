@@ -37,7 +37,7 @@ a new add-on with its own empty `/data`:
 | 2.6.x option | 3.0.0 |
 | --- | --- |
 | `auto_launch_claude` | `auto_launch` |
-| `dangerously_skip_permissions` | `allow_all` |
+| `dangerously_skip_permissions: true` | `permission_mode: allow-all` |
 | `claude_code_oauth_token`, `enable_remote_control`, `claude_extra_args`, `use_persistent_claude`, `auto_update_claude_on_start`, `default_assistant` | Removed |
 
 - Packages installed with `persist-install` are not copied: list them in
@@ -81,21 +81,49 @@ The add-on offers several configuration options:
   Home Assistant backups
 - With a token set, no login notification is posted
 
-### Allow All (Dangerous)
-- **Default**: `allow_all: false`
-- When enabled, Copilot runs with `--allow-all`: no prompts for tools, paths
-  or URLs
-- **⚠️ WARNING**: Copilot then runs commands, edits files and opens URLs as
+### Approval Mode at Start
+- **Default**: `permission_mode: manual`
+- How Copilot asks before it runs a command, edits a file or opens a URL,
+  when a session starts. Change it during a session with `/permissions`
+  (see [Models, Modes and Approvals](#models-modes-and-approvals))
+- `manual`: Copilot asks before every command, edit or URL (reading files
+  in the working directory needs no approval)
+- `assisted`: an AI safety check approves what it judges safe and asks you
+  about the rest. It is a convenience, not a security boundary
+- `allow-all` (`--allow-all`): no prompts for tools, paths or URLs.
+  **⚠️ WARNING**: Copilot then runs commands, edits files and opens URLs as
   root without asking first. That removes the last human checkpoint: a
   misunderstanding, or a prompt injection in any file or web page Copilot
-  reads, can change your configuration without asking you
-- Use only if you understand the security implications (see [Security](#security))
+  reads, can change your configuration without asking you. Use only if you
+  understand the security implications (see [Security](#security))
+- `manual` and `assisted` are written to Copilot's `defaultPermissionMode`
+  setting (`~/.copilot/settings.json`) when you change the option, so a mode
+  you pick in `/settings` stays until you change the option again.
+  `allow-all` is the `--allow-all` flag on every launch. **Continue** and
+  **Resume** keep the mode the session had, except with `allow-all`
+- Replaces `allow_all` from 3.0.x: `allow_all: true` is now
+  `permission_mode: allow-all`. Home Assistant drops the old option when the
+  add-on updates, so set the new one again
+
+### Default Model
+- **Default**: empty (Copilot's default, usually `auto`)
+- The model every session starts with (`--model`), e.g. `gpt-6.1-sol` or
+  `mai-code-2`. Type `/model` in Copilot to see the models your plan offers;
+  a name that isn't offered still starts the session, but every prompt then
+  fails. Anything that can't be a model name is ignored with a warning in the
+  log
+- Bigger models use far more AI credits: one short prompt to `gpt-6.1-sol`
+  cost about 4 credits, against about 0.15 on `auto`. The status line shows
+  what the session and your plan have used
+- Switch for one session with `/model`, the session picker's **Choose
+  model** option, or the **🧠** key on a phone. With this option empty,
+  `/config model <name>` in Copilot changes the default it starts with
 
 ### Copilot Extra Args
 - **Default**: empty
 - Extra flags added to every Copilot launch, including those from the session
-  picker, e.g. `--autopilot`, or `--model` followed by a name that `/model`
-  lists in Copilot. Run `copilot --help` in the bash shell for the full list
+  picker, e.g. `--autopilot`. Run `copilot --help` in the bash shell for the
+  full list
 - Parsed like a shell command line, so quoting works: `--agent 'my agent'`
   arrives as one argument
 
@@ -232,7 +260,8 @@ keys a terminal program needs that the keyboard doesn't have:
 | **Esc** | Escape: stops what Copilot is doing, or closes a menu |
 | **↑ / ↓** | Arrow keys: move through menu options and earlier prompts |
 | **Tab** | Tab: completes a file name or command |
-| **⇧Tab** | Shift+Tab: switches Copilot's mode |
+| **⇧Tab** | Shift+Tab: switches Copilot's mode (Interactive, Plan, Autopilot) |
+| **🧠** | Types `/model`: press **↵** to open the model list. It doesn't press Enter itself, so a half-typed prompt is never sent |
 | **^C** | Ctrl+C: clears what you've typed, or cancels. Two in a row would quit Copilot, so after one tap the key shows *wait* for two seconds and ignores taps. To quit Copilot, type `/exit` |
 | **⇧↵** | Ctrl+J: a new line in Copilot's prompt, as for Shift+Enter (see [New Line Key](#new-line-key)) |
 | **↵** | Enter |
@@ -287,7 +316,8 @@ init_commands:
 ```yaml
 auto_launch: false
 tmux_mouse: false
-allow_all: false
+permission_mode: assisted
+copilot_model: ""
 copilot_extra_args: "--autopilot"
 copilot_auto_update: true
 persistent_apk_packages:
@@ -459,6 +489,27 @@ names and states have control characters removed before they reach the
 terminal, and the Supervisor token is only ever sent to the Supervisor. The
 style is based on [susomejias/claude-statusline](https://github.com/susomejias/claude-statusline).
 
+### Models, Modes and Approvals
+
+Three separate switches change how Copilot works, each at any time in a
+session:
+
+- **Model**: `/model` lists the models your plan offers, with the AI credits
+  each uses per million tokens, and switches for the current session. The
+  session picker's **Choose model** option and the phone's **🧠** key open
+  the same list. **Default Model** (or, with it empty, `/config model
+  <name>`) sets the one sessions start with
+- **Mode**: **Shift+Tab** (**⇧Tab** on a phone) cycles Interactive, Plan
+  (Copilot writes a plan for you to approve before it changes anything) and
+  Autopilot (it carries on without waiting for you between steps). The
+  footer shows the current mode
+- **Approvals**: `/permissions manual`, `/permissions assisted` or
+  `/permissions allow-all` changes whether Copilot asks before it acts.
+  **Approval Mode at Start** sets the one sessions start with
+
+Claude Code's Shift+Tab also switched its permission mode. Copilot's
+Shift+Tab can't be remapped, so approvals use `/permissions` instead.
+
 ### Session Picker
 
 The session picker is the menu for starting Copilot and the tools around it.
@@ -481,9 +532,10 @@ Choose your Copilot session type:
   4) 🔧 Custom Copilot command (manual flags)
   5) 🔐 Copilot login (device code)
   6) 🐙 GitHub CLI login (gh auth)
-  7) 🔄 Update Copilot CLI (copilot update)
-  8) 🐚 Drop to bash shell
-  9) ❌ Exit
+  7) 🧠 Choose a model, then start a session (/model)
+  8) 🔄 Update Copilot CLI (copilot update)
+  9) 🐚 Drop to bash shell
+ 10) ❌ Exit
 ```
 
 | Option | What it does |
@@ -494,13 +546,14 @@ Choose your Copilot session type:
 | 4 Custom Copilot command | Asks for your own arguments, e.g. `--model <name>` or `-p "summarise automations.yaml"` for a one-off answer. Empty input starts a new session. |
 | 5 Copilot login | `copilot login --device-code`: shows a code to enter at github.com/login/device, also posted as a Home Assistant notification (see [Logging In](#logging-in)) |
 | 6 GitHub CLI login | `gh auth login` by browser or personal access token, so Copilot can use `gh` for issues and pull requests. The login is kept in `/data`. |
-| 7 Update Copilot CLI | `copilot update`: downloads the latest Copilot into `/data/.cache/copilot`. Only shown with `copilot_auto_update: true`; without it, the options below move up one number. |
-| 8 Drop to bash shell | A plain shell in the working directory, for `ha`, `git`, `persist-install` and so on. `exit` returns to the menu. |
-| 9 Exit | Closes the picker and ends the terminal session. Reload the panel to start a new one. |
+| 7 Choose a model | `copilot -i /model`: starts a new session with the model list open. Pick one with the arrows and Enter, then type your prompt. The choice is for that session only. |
+| 8 Update Copilot CLI | `copilot update`: downloads the latest Copilot into `/data/.cache/copilot`. Only shown with `copilot_auto_update: true`; without it, the options below move up one number. |
+| 9 Drop to bash shell | A plain shell in the working directory, for `ha`, `git`, `persist-install` and so on. `exit` returns to the menu. |
+| 10 Exit | Closes the picker and ends the terminal session. Reload the panel to start a new one. |
 
-Options 1 to 4 add the flags from your configuration: `--add-dir
-/data/uploads`, `--allow-all` with `allow_all`, and `copilot_extra_args`.
-Option 4 shows them before it runs.
+Options 1 to 4 and 7 add the flags from your configuration: `--add-dir
+/data/uploads`, `--allow-all` with `permission_mode: allow-all`, `--model` from
+`copilot_model`, and `copilot_extra_args`. Option 4 shows them before it runs.
 
 On a narrow screen, such as a phone, the picker shows a shorter version of
 the same menu.
@@ -595,8 +648,11 @@ The login is kept in `/data/home/.copilot` and survives restarts and updates.
 ### What the Add-on Sets Up for Copilot
 
 - **Start-up flags**: the working directory, `--add-dir /data/uploads` (for
-  files you paste, drop or upload), `--allow-all` with **Allow All**, and
-  **Copilot Extra Args**
+  files you paste, drop or upload), `--allow-all` with **Approval Mode at
+  Start** set to `allow-all`, `--model` from **Default Model**, and **Copilot
+  Extra Args**
+- **Approval mode** for new sessions, `manual` or `assisted`, in
+  `~/.copilot/settings.json` (`defaultPermissionMode`)
 - **Personal instructions** in `~/.copilot/copilot-instructions.md`: install
   packages with `persist-install`, back up a file before changing it (see
   [Undoing Copilot's Changes](#undoing-copilots-changes)), check the
@@ -739,7 +795,7 @@ means a non-admin account is one URL away from a root shell that can write
 anywhere in those folders and drive the Supervisor API. Treat every account on
 your instance as trusted while this add-on is installed.
 
-**`allow_all` removes the last human check.** Copilot then runs commands,
+**`permission_mode: allow-all` removes the last human check.** Copilot then runs commands,
 edits files and opens URLs without asking. A misunderstanding, or a prompt
 injection in any file or web page Copilot reads, can change your configuration
 before you see it.

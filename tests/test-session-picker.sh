@@ -53,13 +53,14 @@ for auto_update in true false; do
     grep -q '^Copilot CLI: 1.0.121$' <<<"$narrow" || fail "narrow version line"
     grep -q '^  1) .*New session (default)$' <<<"$narrow" || fail "narrow menu missing option 1"
     grep -q '^  5) .*Copilot login' <<<"$narrow" || fail "narrow menu missing the login"
+    grep -q '^  7) .*Choose model' <<<"$narrow" || fail "narrow menu missing the model choice"
     grep -q "^  ${NUM_EXIT}) .*Exit" <<<"$narrow" || fail "narrow menu missing Exit"
     if [ "$auto_update" = true ]; then
-        grep -q '^  7) .*Update Copilot CLI$' <<<"$narrow" || fail "narrow update option"
-        [ "$NUM_EXIT" = 9 ] || fail "with updates on, Exit is 9"
+        grep -q '^  8) .*Update Copilot CLI$' <<<"$narrow" || fail "narrow update option"
+        [ "$NUM_EXIT" = 10 ] || fail "with updates on, Exit is 10"
     else
         ! grep -q 'Update' <<<"$narrow" || fail "no update option with copilot_auto_update off"
-        [ "$NUM_BASH" = 7 ] && [ "$NUM_EXIT" = 8 ] || fail "without updates, bash and Exit move up"
+        [ "$NUM_BASH" = 8 ] && [ "$NUM_EXIT" = 9 ] || fail "without updates, bash and Exit move up"
     fi
 
     wide=$(render 80)
@@ -87,6 +88,10 @@ launch_copilot_continue >/dev/null 2>&1
 launch_copilot_new >/dev/null 2>&1
 [ "$(cat "$tmp_dir/copilot-argv")" = "[--add-dir][/data/uploads][--allow-all][--agent][my agent]" ] || \
     fail "new session argv, got: $(cat "$tmp_dir/copilot-argv")"
+# The model choice opens Copilot with /model as its first prompt
+launch_copilot_model >/dev/null 2>&1
+[ "$(cat "$tmp_dir/copilot-argv")" = "[--add-dir][/data/uploads][--allow-all][--agent][my agent][-i][/model]" ] || \
+    fail "model argv, got: $(cat "$tmp_dir/copilot-argv")"
 launch_copilot_custom >/dev/null 2>&1 <<< "-p 'two words'"
 [ "$(cat "$tmp_dir/copilot-argv")" = "[--add-dir][/data/uploads][--allow-all][--agent][my agent][-p][two words]" ] || \
     fail "custom argv, got: $(cat "$tmp_dir/copilot-argv")"

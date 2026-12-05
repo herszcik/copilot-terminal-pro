@@ -48,15 +48,15 @@ You need a GitHub Copilot subscription (Free, Pro, Pro+, Business or Enterprise)
 
 The link and code also show up as a Home Assistant notification (and in the Companion app). The browser login option doesn't work inside the add-on.
 
-**Coming from Claude + Copilot Terminal (2.6.x)?** 3.0.0 is a new add-on with its own data: install it, log in again and copy your options across (Configuration → Edit in YAML), renaming `auto_launch_claude` to `auto_launch` and `dangerously_skip_permissions` to `allow_all`. See the Documentation tab.
+**Coming from Claude + Copilot Terminal (2.6.x)?** 3.0.0 is a new add-on with its own data: install it, log in again and copy your options across (Configuration → Edit in YAML), renaming `auto_launch_claude` to `auto_launch` and `dangerously_skip_permissions: true` to `permission_mode: allow-all`. See the Documentation tab.
 
 ## Configuration
 
 It works without changing anything. Each option has a description in the **Configuration** tab, and the Documentation tab covers them in detail. The main ones:
 
-- **Start-up:** `auto_launch` (or show the session picker), `working_directory`, `copilot_extra_args`
+- **Start-up:** `auto_launch` (or show the session picker), `working_directory`, `copilot_model`, `copilot_extra_args`
 - **Login:** `copilot_github_token`, a fine-grained token with the Copilot Requests permission instead of the device login
-- **Permissions:** `allow_all` runs Copilot with `--allow-all` (no prompts; read Security first)
+- **Permissions:** `permission_mode`: `manual` (default), `assisted` or `allow-all` (no prompts; read Security first)
 - **Updates:** `copilot_auto_update` lets Copilot update itself (on by default)
 - **Packages:** `persistent_apk_packages`, `persistent_pip_packages` and `init_commands`, run on every start
 - **Panel:** `statusline`, `voice_stt_provider`, `voice_language` and `tmux_mouse`
@@ -69,7 +69,7 @@ This add-on gives Copilot a lot of power by design. It runs as root in its conta
 - ⚠️ **Any signed-in Home Assistant user can reach it**, not only admins. That's how ingress works in Home Assistant. Treat every account on your instance as trusted while it's installed.
 - 🔒 **Ports 7680 and 7681 are closed by default.** Both serve a root shell with no login, so opening one gives that shell to anyone who can reach the port.
 - 🔒 **Only Home Assistant's ingress proxy can reach the panel**, and ttyd listens only inside the container.
-- ⚠️ **`allow_all` removes the last human check.** A prompt injection in any file or page Copilot reads could change your config without asking.
+- ⚠️ **`permission_mode: allow-all` removes the last human check.** A prompt injection in any file or page Copilot reads could change your config without asking.
 
 More in [DOCS.md → Security](DOCS.md#security).
 

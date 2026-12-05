@@ -1,7 +1,7 @@
 ---
 name: "Copilot Terminal Pro"
 description: "Terminal for GitHub Copilot CLI with persistent auth, package management, image paste and Home Assistant tooling. Unofficial; a fork of ESJavadex/claude-code-ha (Claude Terminal Pro)"
-version: "3.0.4"
+version: "3.1.0"
 slug: "copilot_terminal_pro"
 init: false
 
@@ -43,7 +43,8 @@ options:
   tmux_mouse: false
   working_directory: ""
   copilot_github_token: ""
-  allow_all: false
+  permission_mode: manual
+  copilot_model: ""
   copilot_extra_args: ""
   copilot_auto_update: true
   persistent_apk_packages: []
@@ -59,7 +60,8 @@ schema:
   tmux_mouse: bool?
   working_directory: str?
   copilot_github_token: password?
-  allow_all: bool?
+  permission_mode: list(manual|assisted|allow-all)?
+  copilot_model: str?
   copilot_extra_args: str?
   copilot_auto_update: bool?
   persistent_apk_packages:

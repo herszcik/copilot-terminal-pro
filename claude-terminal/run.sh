@@ -521,6 +521,39 @@ apply_statusline_setting() {
     return 0
 }
 
+# permission_mode manual and assisted set Copilot's defaultPermissionMode:
+# --assisted-approval only works with -p. allow-all is the --allow-all flag
+# (build_copilot_flags), which also covers resumed sessions. The setting is
+# only written when the option changed (state file), so a mode chosen in
+# /settings is kept until then.
+setup_permission_mode() {
+    local settings_file="${COPILOT_SETTINGS_FILE:-$HOME/.copilot/settings.json}"
+    local state_file="$HOME/.copilot/.addon-permission-mode"
+    local mode previous tmp
+
+    mode=$(bashio::config 'permission_mode' 'manual') || mode='manual'
+    case "$mode" in
+        assisted|allow-all) ;;
+        *) mode=manual ;;
+    esac
+    previous=$(cat "$state_file" 2>/dev/null) || previous=''
+    [ "$mode" != "${previous:-manual}" ] || return 0
+
+    mkdir -p "$(dirname "$settings_file")" "$(dirname "$state_file")"
+    if [ "$mode" != allow-all ]; then
+        [ -s "$settings_file" ] || printf '{}\n' > "$settings_file"
+        tmp=$(mktemp "$settings_file.XXXXXX")
+        if ! jq --arg m "$mode" '.defaultPermissionMode = $m' "$settings_file" > "$tmp" 2>/dev/null; then
+            rm -f "$tmp"
+            bashio::log.warning "Approval mode: $settings_file is not valid JSON, leaving it alone"
+            return 0
+        fi
+        mv -f "$tmp" "$settings_file"
+        bashio::log.info "Approval mode: new sessions start in ${mode} (/permissions changes it)"
+    fi
+    printf '%s\n' "$mode" > "$state_file"
+}
+
 # Setup persistent package manager
 setup_persistent_packages() {
     local persist_install="${PERSIST_INSTALL_BIN:-/usr/local/bin/persist-install}"
@@ -637,12 +670,24 @@ build_copilot_flags() {
     # working directory, so Copilot would ask before every read. Give it
     # access up front.
     local flags="--add-dir /data/uploads"
-    local extra
+    local extra model
 
-    # --allow-all-tools alone still asks before a path outside the working
-    # directory or a URL; --allow-all covers tools, paths and URLs.
-    if [ "$(bashio::config 'allow_all' 'false')" = "true" ]; then
+    # permission_mode allow-all. --allow-all-tools alone still asks before a
+    # path outside the working directory or a URL; --allow-all covers tools,
+    # paths and URLs. manual and assisted are a setting (setup_permission_mode).
+    if [ "$(bashio::config 'permission_mode' 'manual')" = "allow-all" ]; then
         flags="$flags --allow-all"
+    fi
+
+    # A name Copilot doesn't offer still starts the session, but every
+    # prompt then fails, so at least refuse what can't be a model name.
+    model=$(bashio::config 'copilot_model' '') || model=''
+    if [ -n "$model" ] && [ "$model" != "null" ]; then
+        if [[ "$model" =~ ^[A-Za-z0-9][A-Za-z0-9._:/-]*$ ]]; then
+            flags="$flags --model $model"
+        else
+            bashio::log.warning "copilot_model '$model' is not a model name (see /model in Copilot); using Copilot's default"
+        fi
     fi
 
     extra=$(bashio::config 'copilot_extra_args' '') || extra=''
@@ -949,6 +994,7 @@ main() {
     setup_ha_plugin
     setup_session_picker
     setup_statusline
+    setup_permission_mode
     setup_copilot_instructions
     setup_copilot_skills
     setup_persistent_packages

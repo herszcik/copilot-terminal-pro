@@ -17,7 +17,8 @@ bashio::log.error() { :; }
 config_tmux_mouse=false
 config_apk_packages=''
 config_pip_packages=''
-config_allow_all=false
+config_permission_mode=''
+config_copilot_model=''
 config_working_directory=''
 config_auto_launch=true
 config_copilot_extra_args=''
@@ -25,7 +26,8 @@ config_copilot_token=''
 config_copilot_auto_update=''
 bashio::config() {
     case "$1" in
-        allow_all) printf '%s\n' "$config_allow_all" ;;
+        permission_mode) printf '%s\n' "${config_permission_mode:-${2:-}}" ;;
+        copilot_model) printf '%s\n' "$config_copilot_model" ;;
         working_directory) printf '%s\n' "$config_working_directory" ;;
         auto_launch) printf '%s\n' "$config_auto_launch" ;;
         copilot_extra_args) printf '%s\n' "$config_copilot_extra_args" ;;
@@ -149,7 +151,18 @@ cmp -s "$tmp_dir/expected.log" "$PERSIST_INSTALL_LOG" || fail "package failure d
 # so quoting in copilot_extra_args survives into separate argv entries.
 argv_dump() { for a in "$@"; do printf '[%s]' "$a"; done; }
 [ "$(build_copilot_flags)" = "--add-dir /data/uploads" ] || fail "no options should mean only the uploads folder"
-config_allow_all=true
+config_permission_mode=manual
+[ "$(build_copilot_flags)" = "--add-dir /data/uploads" ] || fail "manual approval needs no flag"
+# --assisted-approval only works with -p: assisted is a setting instead
+config_permission_mode=assisted
+[ "$(build_copilot_flags)" = "--add-dir /data/uploads" ] || fail "assisted must not add a flag"
+config_copilot_model=gpt-6.1-sol
+[ "$(build_copilot_flags)" = "--add-dir /data/uploads --model gpt-6.1-sol" ] || fail "copilot_model must add --model"
+# Not a model name: dropped, never passed to eval
+config_copilot_model='x; touch pwned'
+[ "$(build_copilot_flags)" = "--add-dir /data/uploads" ] || fail "an invalid copilot_model must be skipped"
+config_copilot_model=''
+config_permission_mode=allow-all
 config_copilot_extra_args="--agent 'my agent'"
 flags=$(build_copilot_flags)
 got=$(eval "argv_dump $flags")
@@ -169,7 +182,7 @@ config_auto_launch=false
 config_auto_launch=true
 [[ "$(get_launch_command)" == *"$COPILOT_BIN $flags; $SESSION_PICKER_BIN" ]] || \
     fail "the picker must follow Copilot when it exits"
-config_allow_all=false; config_copilot_extra_args=''
+config_permission_mode=''; config_copilot_extra_args=''
 unset COPILOT_BIN SESSION_PICKER_BIN
 
 # The Copilot token reaches the session through the environment
@@ -209,6 +222,28 @@ printf 'mine\n' > "$skill"
 setup_copilot_skills
 [ "$(cat "$skill")" = mine ] || fail "a skill the user changed must be kept"
 unset COPILOT_SKILLS_SOURCE
+# Approval mode: manual and assisted go into Copilot's defaultPermissionMode,
+# only when the option changed, so a mode picked in /settings is kept
+settings="$HOME/.copilot/settings.json"
+rm -rf "$HOME/.copilot"; mkdir -p "$HOME/.copilot"
+setup_permission_mode
+[ ! -e "$settings" ] || fail "the default manual mode must leave settings.json alone"
+printf '{"model":"auto"}\n' > "$settings"
+config_permission_mode=assisted
+setup_permission_mode
+[ "$(jq -c . "$settings")" = '{"model":"auto","defaultPermissionMode":"assisted"}' ] || \
+    fail "assisted must set defaultPermissionMode, got: $(cat "$settings")"
+jq '.defaultPermissionMode = "manual"' "$settings" > "$settings.new" && mv "$settings.new" "$settings"
+setup_permission_mode
+[ "$(jq -r .defaultPermissionMode "$settings")" = manual ] || fail "an unchanged option must keep the user's /settings choice"
+config_permission_mode=allow-all
+setup_permission_mode
+[ "$(jq -r .defaultPermissionMode "$settings")" = manual ] || fail "allow-all is a flag, not the setting"
+config_permission_mode=''
+setup_permission_mode
+[ "$(jq -r .defaultPermissionMode "$settings")" = manual ] || fail "back to manual must write manual"
+[ "$(cat "$HOME/.copilot/.addon-permission-mode")" = manual ] || fail "the option must be recorded"
+
 # Working directory: default, existing path, and a typo falls back
 [ "$(get_working_directory)" = "/config" ] || fail "working_directory should default to /config"
 config_working_directory="$tmp_dir"
@@ -231,6 +266,7 @@ grep -q 'new-session -s copilot -c "${CLAUDE_WORKDIR:-/config}"' "$TMUX_WRAPPER_
     grep -qx 'set -g mouse off' "$HOME/.tmux.conf"
     [ "$(get_working_directory)" = "/config" ]
     [ "$(build_copilot_flags)" = "--add-dir /data/uploads" ]
+    setup_permission_mode
     [[ "$(get_launch_command 2>/dev/null)" == *"/usr/local/bin/copilot --add-dir /data/uploads"* ]]
     unset COPILOT_GITHUB_TOKEN
     export_copilot_token

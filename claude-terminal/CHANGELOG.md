@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.1.0
+
+### ✨ New Feature - Approval Mode at Start
+- **New option `permission_mode`**, replacing `allow_all`: `manual` (the default, Copilot asks before every command or edit), `assisted` (an AI safety check approves what it judges safe and asks about the rest; not a security boundary) or `allow-all` (`--allow-all`, as `allow_all: true` did)
+- `manual` and `assisted` set Copilot's `defaultPermissionMode` in `~/.copilot/settings.json`, and only when the option changes, so a mode picked in `/settings` is kept. (Copilot's `--assisted-approval` flag only works with `-p`)
+- **⚠️ If you used `allow_all: true`, set `permission_mode: allow-all`**: Home Assistant drops the old option when the add-on updates
+- Shift+Tab stays Copilot's own key: it cycles Interactive, Plan and Autopilot, and Copilot doesn't let it be remapped. Change approvals during a session with `/permissions manual`, `assisted` or `allow-all`
+
+### ✨ New Feature - Choosing the Model
+- **New option `copilot_model`**: the model every session starts with (`--model`), e.g. `gpt-6.1-sol`. Empty keeps Copilot's default. A value that can't be a model name is ignored with a warning, since an unknown name would make every prompt fail
+- **Session picker option 7, "Choose model, then start"**: opens Copilot with the model list (`copilot -i /model`), for that session. Update, bash and Exit move down one number
+- **🧠 key on the phone key bar**: types `/model`, then ↵ opens the list. It doesn't press Enter itself, so a half-typed prompt is never sent
+- The documentation has a new section, **Models, Modes and Approvals**, and warns that bigger models use many more AI credits per prompt
+
 ## 3.0.4
 
 ### ✨ New Feature - Plan Credits in the Footer

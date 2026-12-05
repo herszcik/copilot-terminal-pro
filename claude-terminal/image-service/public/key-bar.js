@@ -23,13 +23,15 @@
     var CTRL_C_WINDOW_MS = 2000;
 
     // 'newline' is Ctrl+J (a line feed), which Copilot CLI reads as "insert
-    // a newline": an on-screen keyboard has no Shift+Enter.
+    // a newline": an on-screen keyboard has no Shift+Enter. 'model' types
+    // /model without Enter, so a half-typed prompt is never sent by accident.
     var KEY_SEQUENCES = {
         'esc': '\x1b',
         'up': '\x1b[A',
         'down': '\x1b[B',
         'tab': '\t',
         'shift-tab': '\x1b[Z',
+        'model': '/model',
         'ctrl-c': '\x03',
         'newline': '\n',
         'enter': '\r'

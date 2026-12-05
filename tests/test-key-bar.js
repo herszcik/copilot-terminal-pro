@@ -39,7 +39,7 @@ function makeBar(options) {
     };
     const buttons = {};
     for (const [key, label] of [['esc', 'Esc'], ['up', '↑'], ['down', '↓'], ['tab', 'Tab'], ['shift-tab', '⇧Tab'],
-        ['ctrl-c', '^C'], ['newline', '⇧↵'], ['enter', '↵'], ['bogus', '?']]) {
+        ['model', '🧠'], ['ctrl-c', '^C'], ['newline', '⇧↵'], ['enter', '↵'], ['bogus', '?']]) {
         buttons[key] = makeButton(key, label, bar);
     }
     const sent = [];
@@ -75,9 +75,9 @@ function makeBar(options) {
 
 test('each key sends what xterm.js sends for the real key', () => {
     const env = makeBar();
-    for (const key of ['esc', 'up', 'down', 'tab', 'shift-tab', 'ctrl-c', 'newline', 'enter']) env.tap(key);
+    for (const key of ['esc', 'up', 'down', 'tab', 'shift-tab', 'model', 'ctrl-c', 'newline', 'enter']) env.tap(key);
     assert.deepStrictEqual(env.sent.map(([data]) => data),
-        ['\x1b', '\x1b[A', '\x1b[B', '\t', '\x1b[Z', '\x03', '\n', '\r']);
+        ['\x1b', '\x1b[A', '\x1b[B', '\t', '\x1b[Z', '/model', '\x03', '\n', '\r']);
     assert.ok(env.sent.every(([, user]) => user === true), 'sent as user input');
 });
 
@@ -158,7 +158,7 @@ test('the page loads the key bar and shows it on touch screens only', () => {
     assert.ok(page.includes('<script src="key-bar.js"></script>'));
     assert.ok(page.includes('ClaudeKeyBar.install(document.getElementById(\'key-bar\')'));
     assert.match(page, /@media \(pointer: coarse\) \{\s*#key-bar \{\s*display: flex;/);
-    for (const key of ['esc', 'up', 'down', 'tab', 'shift-tab', 'ctrl-c', 'newline', 'enter']) {
+    for (const key of ['esc', 'up', 'down', 'tab', 'shift-tab', 'model', 'ctrl-c', 'newline', 'enter']) {
         assert.ok(page.includes(`data-key="${key}"`), `${key} key missing`);
         assert.notStrictEqual(keyBar.keySequence(key), null, `${key} sends nothing`);
     }

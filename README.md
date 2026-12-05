@@ -23,7 +23,7 @@
 ## What's new
 
 - **3.0.0: Copilot Terminal Pro.** The add-on now runs GitHub Copilot CLI only. Claude Code is gone, and every panel feature works with Copilot: file paste, voice input, the Files sidebar and Changes tab, the phone keys and the Home Assistant status line (now with the AI credits a session used). Log in with a device code that also arrives as a Home Assistant notification, or with a token. The Home Assistant plugin is installed into Copilot and checks every YAML file it writes. New option `copilot_auto_update`.
-- **New slug, new add-on.** 3.0.0 is installed as a separate add-on with its own `/data`: log in again and copy your options across, renaming `auto_launch_claude` to `auto_launch` and `dangerously_skip_permissions` to `allow_all`. See [Coming From 2.6.x](claude-terminal/DOCS.md#coming-from-26x).
+- **New slug, new add-on.** 3.0.0 is installed as a separate add-on with its own `/data`: log in again and copy your options across, renaming `auto_launch_claude` to `auto_launch` and `dangerously_skip_permissions: true` to `permission_mode: allow-all`. See [Coming From 2.6.x](claude-terminal/DOCS.md#coming-from-26x).
 - **2.6.x: Claude + Copilot Terminal** had Claude Code and Copilot side by side. It stays available on the [`claude-plus-copilot`](https://github.com/herszcik/copilot-terminal-pro/tree/claude-plus-copilot) branch.
 
 Full history, including Claude Terminal Pro's, in the [changelog](claude-terminal/CHANGELOG.md).
@@ -76,8 +76,9 @@ Copilot's browser login can't work inside the container, so use the device code.
 | `auto_launch` | `true` | Start Copilot straight away, or show the session picker |
 | `working_directory` | `/config` | Folder the terminal and Copilot start in |
 | `copilot_github_token` | empty | Fine-grained token with the Copilot Requests permission, instead of the device login |
-| `allow_all` | `false` | Run Copilot with `--allow-all`: no prompts for tools, paths or URLs. Read [Security](#security) first |
-| `copilot_extra_args` | empty | Extra flags for every launch, e.g. `--autopilot` or `--model <name>` (quoting works) |
+| `permission_mode` | `manual` | Approval mode sessions start in: `manual`, `assisted` (an AI check approves what it judges safe) or `allow-all` (no prompts; read [Security](#security) first). `/permissions` changes it in a session |
+| `copilot_model` | empty | Model sessions start with, e.g. `gpt-6.1-sol` (empty is Copilot's default). `/model` lists them and switches in a session |
+| `copilot_extra_args` | empty | Extra flags for every launch, e.g. `--autopilot` (quoting works) |
 | `copilot_auto_update` | `true` | Let Copilot download newer versions of itself; off stays on the version in the image |
 | `tmux_mouse` | `false` | tmux mouse mode. Keep it off for native browser copy and paste |
 | `persistent_apk_packages` | `[]` | Alpine packages installed on every start |
@@ -119,7 +120,7 @@ This add-on gives Copilot a lot of power by design. It runs as root in its conta
 - **Ports 7680 and 7681 are closed by default.** Opening one gives anyone on your network a root shell with no login.
 - **The web UI only accepts Home Assistant's ingress proxy**, and ttyd listens only inside the container.
 - **The sidebar is limited to `/config`.** Your Copilot login in `/data` can't be browsed. Files and Recent are read-only. Changes only writes when you click Revert, Accept or Start tracking, and never pushes.
-- **`allow_all` removes the last human check.** A prompt injection in any file or page Copilot reads could change your config without asking.
+- **`permission_mode: allow-all` removes the last human check.** A prompt injection in any file or page Copilot reads could change your config without asking.
 
 More in [DOCS.md → Security](claude-terminal/DOCS.md#security).
 

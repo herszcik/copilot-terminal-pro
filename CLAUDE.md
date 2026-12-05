@@ -76,7 +76,7 @@ curl -X GET http://localhost:7681/
 Because `/data` is per add-on, installing the add-on from a different repository (or branch, or under another slug) starts with a fresh `/data`: the user must log in again and only options can be copied across (Configuration → Edit in YAML).
 
 ### Options (config.yaml)
-`auto_launch`, `tmux_mouse`, `working_directory`, `copilot_github_token` (exported as `COPILOT_GITHUB_TOKEN`), `allow_all` (`--allow-all`), `copilot_extra_args`, `copilot_auto_update` (false exports `COPILOT_AUTO_UPDATE=false`), `persistent_apk_packages`, `persistent_pip_packages`, `init_commands`, `voice_stt_provider`, `voice_language`, `statusline`, `home_assistant_plugin`.
+`auto_launch`, `tmux_mouse`, `working_directory`, `copilot_github_token` (exported as `COPILOT_GITHUB_TOKEN`), `permission_mode` (`manual`/`assisted` set Copilot's `defaultPermissionMode` in `~/.copilot/settings.json` when the option changed, `setup_permission_mode`; `allow-all` → `--allow-all`), `copilot_model` (`--model`, checked against `^[A-Za-z0-9][A-Za-z0-9._:/-]*$`), `copilot_extra_args`, `copilot_auto_update` (false exports `COPILOT_AUTO_UPDATE=false`), `persistent_apk_packages`, `persistent_pip_packages`, `init_commands`, `voice_stt_provider`, `voice_language`, `statusline`, `home_assistant_plugin`.
 
 ### Container Execution Flow (`main` in run.sh)
 1. Run the health check (Node, `/data`, whether the Copilot CLI runs, and network access to github.com, ghcr.io and api.githubcopilot.com)
@@ -87,7 +87,7 @@ Because `/data` is per add-on, installing the add-on from a different repository
 6. Install the session picker as `/usr/local/bin/copilot-session-picker`, then the status line (`setup_statusline`: sets `statusLine` and `footer.showCustom` in `~/.copilot/settings.json` only when there is none or it is ours), Copilot's instructions (`setup_copilot_instructions`) and skills (`setup_copilot_skills`)
 7. Set up `persist-install` and auto-install packages listed in the options; warn about files persisted on an older Alpine release (`check_persisted_alpine_release`)
 8. Run `init_commands`
-9. Start the image service (7680), the login URL watcher (posts Copilot's device code as an HA notification; skipped when `copilot_github_token` is set) and ttyd (7681). The tmux session starts Copilot with `COPILOT_FLAGS` (`--add-dir /data/uploads`, `--allow-all` with `allow_all`, `copilot_extra_args`) when `auto_launch` is on, otherwise the session picker; both are exported for the picker
+9. Start the image service (7680), the login URL watcher (posts Copilot's device code as an HA notification; skipped when `copilot_github_token` is set) and ttyd (7681). The tmux session starts Copilot with `COPILOT_FLAGS` (`--add-dir /data/uploads`, the `permission_mode` flag, `--model` from `copilot_model`, `copilot_extra_args`) when `auto_launch` is on, otherwise the session picker; both are exported for the picker
 
 ## Development Notes
 
@@ -107,7 +107,8 @@ mkdir -p /tmp/test-config /tmp/test-data /tmp/test-tmp/.bashio
 # cache. List every option: a missing key comes back as the string "null".
 cat > /tmp/test-tmp/.bashio/addons.self.options.config.cache << 'OPTIONS'
 {"auto_launch": false, "tmux_mouse": false, "working_directory": "",
- "copilot_github_token": "", "allow_all": false, "copilot_extra_args": "",
+ "copilot_github_token": "", "permission_mode": "manual", "copilot_model": "",
+ "copilot_extra_args": "",
  "copilot_auto_update": true,
  "persistent_apk_packages": [], "persistent_pip_packages": [],
  "init_commands": [], "voice_stt_provider": "", "voice_language": "",

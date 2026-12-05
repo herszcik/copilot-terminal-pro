@@ -79,13 +79,13 @@ is_update_available() {
 # so both the menu display and the choice handling read from these.
 compute_menu_numbers() {
     if is_update_available; then
-        NUM_UPDATE=7
-        NUM_BASH=8
-        NUM_EXIT=9
+        NUM_UPDATE=8
+        NUM_BASH=9
+        NUM_EXIT=10
     else
         NUM_UPDATE=""
-        NUM_BASH=7
-        NUM_EXIT=8
+        NUM_BASH=8
+        NUM_EXIT=9
     fi
 }
 
@@ -114,6 +114,7 @@ show_menu() {
         echo "  4) 🔧 Custom command (manual flags)"
         echo "  5) 🔐 Copilot login (device code)"
         echo "  6) 🐙 GitHub CLI login"
+        echo "  7) 🧠 Choose model, then start"
         if is_update_available; then
             echo "  ${NUM_UPDATE}) 🔄 Update Copilot CLI"
         fi
@@ -133,6 +134,7 @@ show_menu() {
     echo "  4) 🔧 Custom Copilot command (manual flags)"
     echo "  5) 🔐 Copilot login (device code)"
     echo "  6) 🐙 GitHub CLI login (gh auth)"
+    echo "  7) 🧠 Choose a model, then start a session (/model)"
     if is_update_available; then
         echo "  ${NUM_UPDATE}) 🔄 Update Copilot CLI (copilot update)"
     fi
@@ -217,6 +219,13 @@ launch_copilot_continue() {
 launch_copilot_resume() {
     echo "📋 Opening session list for selection..."
     run_copilot "--resume"
+}
+
+# -i runs /model as the first prompt, so the session opens in the model list.
+# The choice is for this session only (/config model sets the default).
+launch_copilot_model() {
+    echo "🧠 Opening the model list..."
+    run_copilot "-i /model"
 }
 
 launch_copilot_custom() {
@@ -393,6 +402,9 @@ main() {
                 ;;
             6)
                 launch_github_auth
+                ;;
+            7)
+                launch_copilot_model
                 ;;
             "$NUM_UPDATE")
                 if is_update_available; then
