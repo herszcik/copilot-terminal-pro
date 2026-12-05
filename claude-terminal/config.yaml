@@ -1,8 +1,8 @@
 ---
-name: "Claude + Copilot Terminal"
-description: "Terminal for Anthropic's Claude Code CLI and GitHub Copilot CLI with persistent auth, package management, and image paste support. Fork of ESJavadex/claude-code-ha; can be installed next to Claude Terminal Pro"
-version: "2.6.3"
-slug: "claude_terminal_pro"
+name: "Copilot Terminal Pro"
+description: "Terminal for GitHub Copilot CLI with persistent auth, package management, image paste and Home Assistant tooling. Unofficial; a fork of ESJavadex/claude-code-ha (Claude Terminal Pro)"
+version: "3.0.0"
+slug: "copilot_terminal_pro"
 init: false
 
 # Supported architectures
@@ -11,7 +11,7 @@ arch:
   - amd64
 
 # External resources
-url: "https://github.com/herszcik/claude-code-ha-plus-copilot"
+url: "https://github.com/herszcik/copilot-terminal-pro"
 
 # Web interface configuration
 ingress: true
@@ -22,10 +22,10 @@ ingress_port: 7680
 # Streamed bodies arrive chunked (no Content-Length); multer and
 # express.raw both count bytes as they arrive and enforce their own limits.
 ingress_stream: true
-# Name, title and icon differ from the original Claude Terminal Pro, so both
-# can be installed side by side without two identical sidebar entries.
+# Name, title and icon differ from Claude Terminal Pro, so both can be
+# installed side by side without two identical sidebar entries.
 panel_icon: mdi:robot-outline
-panel_title: "Claude + Copilot"
+panel_title: "Copilot Terminal"
 panel_admin: true
 
 # Port configuration
@@ -39,40 +39,33 @@ ports:
 # Add-on configuration options. Their labels and help text in the
 # Configuration tab are in translations/en.yaml: add each new option there.
 options:
-  auto_launch_claude: true
+  auto_launch: true
   tmux_mouse: false
   working_directory: ""
-  claude_code_oauth_token: ""
-  dangerously_skip_permissions: false
-  enable_remote_control: false
-  claude_extra_args: ""
+  copilot_github_token: ""
+  allow_all: false
+  copilot_extra_args: ""
+  copilot_auto_update: true
   persistent_apk_packages: []
   persistent_pip_packages: []
-  use_persistent_claude: false
-  auto_update_claude_on_start: false
   init_commands: []
   voice_stt_provider: ""
   voice_language: ""
   statusline: []
   home_assistant_plugin: true
-  default_assistant: claude
-  copilot_github_token: ""
-  copilot_extra_args: ""
 
 schema:
-  auto_launch_claude: bool?
+  auto_launch: bool?
   tmux_mouse: bool?
   working_directory: str?
-  claude_code_oauth_token: password?
-  dangerously_skip_permissions: bool?
-  enable_remote_control: bool?
-  claude_extra_args: str?
+  copilot_github_token: password?
+  allow_all: bool?
+  copilot_extra_args: str?
+  copilot_auto_update: bool?
   persistent_apk_packages:
     - str?
   persistent_pip_packages:
     - str?
-  use_persistent_claude: bool?
-  auto_update_claude_on_start: bool?
   init_commands:
     - str?
   voice_stt_provider: str?
@@ -80,24 +73,16 @@ schema:
   statusline:
     - str?
   home_assistant_plugin: bool?
-  default_assistant: list(claude|copilot)?
-  copilot_github_token: password?
-  copilot_extra_args: str?
 
 # Left out of HA backups: everything here is downloaded again when needed.
 # Supervisor matches each pattern against the path from the right (and `**`
 # acts like `*`), so each is anchored on the add-on's data folder, whose name
 # ends in the slug. A matching folder is skipped with all its contents.
-#   npm: the use_persistent_claude install, reinstalled on startup if missing
-#   .local/share/claude/versions: binaries left by `claude update`
-#   .cache, home/.claude/cache: caches (.cache also holds Copilot CLI updates)
+#   .cache: caches, including the Copilot CLI versions it downloads itself
 #   home/.copilot/logs: Copilot CLI process logs
 backup_exclude:
-  - "*_claude_terminal_pro/npm"
-  - "*_claude_terminal_pro/.local/share/claude/versions"
-  - "*_claude_terminal_pro/.cache"
-  - "*_claude_terminal_pro/home/.claude/cache"
-  - "*_claude_terminal_pro/home/.copilot/logs"
+  - "*_copilot_terminal_pro/.cache"
+  - "*_copilot_terminal_pro/home/.copilot/logs"
 
 # Volume mappings for file access. Studio Code Server's folders, minus three:
 # any signed-in HA user can reach this root shell through ingress.

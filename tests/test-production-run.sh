@@ -15,37 +15,28 @@ bashio::log.warning() { :; }
 bashio::log.error() { :; }
 
 config_tmux_mouse=false
-config_use_persistent_claude=true
-config_auto_update_claude_on_start=false
 config_apk_packages=''
 config_pip_packages=''
-config_dangerous=false
-config_remote_control=false
-config_extra_args=''
+config_allow_all=false
 config_working_directory=''
 config_auto_launch=true
-config_default_assistant=''
 config_copilot_extra_args=''
 config_copilot_token=''
+config_copilot_auto_update=''
 bashio::config() {
     case "$1" in
-        dangerously_skip_permissions) printf '%s\n' "$config_dangerous" ;;
-        enable_remote_control) printf '%s\n' "$config_remote_control" ;;
-        claude_extra_args) printf '%s\n' "$config_extra_args" ;;
-        default_assistant) printf '%s\n' "${config_default_assistant:-${2:-}}" ;;
+        allow_all) printf '%s\n' "$config_allow_all" ;;
+        working_directory) printf '%s\n' "$config_working_directory" ;;
+        auto_launch) printf '%s\n' "$config_auto_launch" ;;
         copilot_extra_args) printf '%s\n' "$config_copilot_extra_args" ;;
         copilot_github_token) printf '%s\n' "$config_copilot_token" ;;
-        working_directory) printf '%s\n' "$config_working_directory" ;;
-        auto_launch_claude) printf '%s\n' "$config_auto_launch" ;;
+        copilot_auto_update) printf '%s\n' "${config_copilot_auto_update:-${2:-}}" ;;
         tmux_mouse) printf '%s\n' "$config_tmux_mouse" ;;
-        use_persistent_claude) printf '%s\n' "$config_use_persistent_claude" ;;
-        auto_update_claude_on_start) printf '%s\n' "$config_auto_update_claude_on_start" ;;
         persistent_apk_packages) printf '%s\n' "$config_apk_packages" ;;
         persistent_pip_packages) printf '%s\n' "$config_pip_packages" ;;
         *) printf '%s\n' "${2:-}" ;;
     esac
 }
-
 # Load only the production entrypoint. No helper script may redefine its functions.
 CLAUDE_RUN_SH_SKIP_MAIN=true
 source "$repo_root/claude-terminal/run.sh"
@@ -64,7 +55,7 @@ config_tmux_mouse=''
 setup_tmux
 grep -qx 'set -g mouse off' "$HOME/.tmux.conf" || fail "empty optional bool should safely disable mouse mode"
 
-# Claude Code's /copy emits OSC 52. tmux defaults to set-clipboard=external, which
+# Copilot and other apps in the pane emit OSC 52. tmux defaults to set-clipboard=external, which
 # drops what applications in the pane send, and only emits OSC 52 outwards when the
 # outer terminal advertises the Ms capability.
 grep -qx 'set -g set-clipboard on' "$HOME/.tmux.conf" || \
@@ -86,9 +77,9 @@ grep -qx "set -as terminal-features ',\*:clipboard'" "$HOME/.tmux.conf" || \
 [ "$(grep -v '^#' "$HOME/.tmux.conf" | grep -v '^$' | tail -1)" = 'source-file -q ~/.tmux.local.conf' ] || \
     fail "tmux.conf must source ~/.tmux.local.conf as its last setting"
 grep -qx 'set -g focus-events on' "$HOME/.tmux.conf" || \
-    fail "tmux must pass focus events through to Claude Code"
+    fail "tmux must pass focus events through to Copilot"
 
-# tmux keeps Claude running when the tab closes, so ttyd must not ask
+# tmux keeps Copilot running when the tab closes, so ttyd must not ask
 # "Reload site?" / "Leave site?" on every reload or close.
 grep -q -- '--client-option disableLeaveAlert=true' "$repo_root/claude-terminal/run.sh" || \
     fail "ttyd must start with its leave alert turned off"
@@ -108,67 +99,6 @@ grep -q 'window.visualViewport' "$terminal_page" || \
     fail "terminal page must follow the visual viewport so the keyboard cannot cover the prompt"
 grep -q 'interactive-widget=resizes-content' "$terminal_page" || \
     fail "the viewport must shrink with the on-screen keyboard, not sit behind it"
-
-PERSISTENT_CLAUDE_ROOT="$tmp_dir/npm"
-CLAUDE_BIN_LINK="$tmp_dir/claude"
-mkdir -p "$PERSISTENT_CLAUDE_ROOT/bin" \
-    "$PERSISTENT_CLAUDE_ROOT/lib/node_modules/@anthropic-ai/claude-code"
-printf '#!/bin/sh\n' > "$PERSISTENT_CLAUDE_ROOT/bin/claude"
-chmod +x "$PERSISTENT_CLAUDE_ROOT/bin/claude"
-printf '{}\n' > "$PERSISTENT_CLAUDE_ROOT/lib/node_modules/@anthropic-ai/claude-code/package.json"
-setup_persistent_claude
-[ "$(readlink "$CLAUDE_BIN_LINK")" = "$PERSISTENT_CLAUDE_ROOT/bin/claude" ] || \
-    fail "current npm Claude layout was not activated"
-
-rm "$PERSISTENT_CLAUDE_ROOT/bin/claude"
-printf '#!/usr/bin/env node\n' > "$PERSISTENT_CLAUDE_ROOT/lib/node_modules/@anthropic-ai/claude-code/cli.js"
-chmod +x "$PERSISTENT_CLAUDE_ROOT/lib/node_modules/@anthropic-ai/claude-code/cli.js"
-ln -s ../lib/node_modules/@anthropic-ai/claude-code/cli.js "$PERSISTENT_CLAUDE_ROOT/bin/claude"
-setup_persistent_claude
-[ "$(readlink "$CLAUDE_BIN_LINK")" = "$PERSISTENT_CLAUDE_ROOT/bin/claude" ] || \
-    fail "legacy npm Claude layout was not activated"
-
-# A package can look installed while its architecture-specific binary is absent.
-rm "$CLAUDE_BIN_LINK" "$PERSISTENT_CLAUDE_ROOT/bin/claude"
-printf '#!/bin/sh\nexit 1\n' > "$PERSISTENT_CLAUDE_ROOT/bin/claude"
-chmod +x "$PERSISTENT_CLAUDE_ROOT/bin/claude"
-setup_persistent_claude
-[ ! -e "$CLAUDE_BIN_LINK" ] || fail "non-working persistent Claude should not replace the baked binary"
-
-# /data/npm is excluded from backups: after a restore it is empty, and the
-# install must come back rather than silently using the baked binary.
-rm -rf "$PERSISTENT_CLAUDE_ROOT"
-# A script on PATH, not a function: run.sh calls npm through timeout
-export npm_calls="$tmp_dir/npm-calls"
-mkdir -p "$tmp_dir/fake-npm"
-cat > "$tmp_dir/fake-npm/npm" << 'NPM_EOF'
-#!/bin/sh
-printf '%s %s\n' "$NPM_CONFIG_PREFIX" "$*" >> "$npm_calls"
-mkdir -p "$NPM_CONFIG_PREFIX/bin" "$NPM_CONFIG_PREFIX/lib/node_modules/@anthropic-ai/claude-code"
-printf '#!/bin/sh\n' > "$NPM_CONFIG_PREFIX/bin/claude"
-chmod +x "$NPM_CONFIG_PREFIX/bin/claude"
-printf '{}\n' > "$NPM_CONFIG_PREFIX/lib/node_modules/@anthropic-ai/claude-code/package.json"
-NPM_EOF
-chmod +x "$tmp_dir/fake-npm/npm"
-# macOS has no timeout(1); the add-on's Alpine image does. Stand in with one
-# that just runs the command.
-if ! command -v timeout >/dev/null 2>&1; then
-    printf '#!/bin/sh\nshift\nexec "$@"\n' > "$tmp_dir/fake-npm/timeout"
-    chmod +x "$tmp_dir/fake-npm/timeout"
-fi
-saved_path="$PATH"
-PATH="$tmp_dir/fake-npm:$PATH"
-setup_persistent_claude
-grep -q "^$PERSISTENT_CLAUDE_ROOT install -g @anthropic-ai/claude-code@" "$npm_calls" || \
-    fail "missing persistent Claude was not reinstalled"
-[ "$(readlink "$CLAUDE_BIN_LINK")" = "$PERSISTENT_CLAUDE_ROOT/bin/claude" ] || \
-    fail "reinstalled persistent Claude was not activated"
-
-# An existing install is not reinstalled on every start
-: > "$npm_calls"
-setup_persistent_claude
-[ ! -s "$npm_calls" ] || fail "existing persistent Claude should not be reinstalled"
-PATH="$saved_path"
 
 PERSIST_INSTALL_LOG="$tmp_dir/persist-install.log"
 PERSIST_INSTALL_BIN="$tmp_dir/persist-install"
@@ -216,54 +146,31 @@ cmp -s "$tmp_dir/expected.log" "$PERSIST_INSTALL_LOG" || fail "package failure d
 
 
 # Launch flags: built once as shell text, then parsed exactly once by eval,
-# so quoting in claude_extra_args survives into separate argv entries.
-[ "$(build_claude_flags)" = "--add-dir /data/uploads" ] || fail "no options should mean only the uploads folder"
-config_dangerous=true
-config_remote_control=true
-config_extra_args="--model x --append-system-prompt 'be terse'"
-flags=$(build_claude_flags)
+# so quoting in copilot_extra_args survives into separate argv entries.
 argv_dump() { for a in "$@"; do printf '[%s]' "$a"; done; }
-got=$(eval "argv_dump $flags")
-[ "$got" = "[--add-dir][/data/uploads][--dangerously-skip-permissions][--remote-control][Home Assistant][--model][x][--append-system-prompt][be terse]" ] || \
-    fail "flags must parse into the expected argv, got: $got"
-launch=$(get_claude_launch_command)
-[[ "$launch" == *"/usr/local/bin/claude $flags"* ]] || fail "auto-launch command must carry the flags"
-if [ ! -f /usr/local/bin/claude-session-picker ]; then
-    # Without the picker, picker mode falls back to launching Claude directly
-    config_auto_launch=false
-    [[ "$(get_claude_launch_command)" == *"/usr/local/bin/claude $flags"* ]] || \
-        fail "picker-mode fallback must carry the flags too"
-    config_auto_launch=true
-fi
-config_dangerous=false; config_remote_control=false; config_extra_args=''
-
-# Copilot: same uploads folder, --allow-all for the dangerous option, and its
-# own extra args, parsed once like Claude's
-[ "$(build_copilot_flags)" = "--add-dir /data/uploads" ] || fail "Copilot flags without options"
-config_dangerous=true
+[ "$(build_copilot_flags)" = "--add-dir /data/uploads" ] || fail "no options should mean only the uploads folder"
+config_allow_all=true
 config_copilot_extra_args="--agent 'my agent'"
-got=$(eval "argv_dump $(build_copilot_flags)")
+flags=$(build_copilot_flags)
+got=$(eval "argv_dump $flags")
 [ "$got" = "[--add-dir][/data/uploads][--allow-all][--agent][my agent]" ] || \
-    fail "Copilot flags must parse into the expected argv, got: $got"
-config_dangerous=false; config_copilot_extra_args=''
-
-# default_assistant: copilot starts Copilot, but only when it is installed
+    fail "flags must parse into the expected argv, got: $got"
 COPILOT_BIN="$tmp_dir/copilot"
-config_default_assistant=copilot
-[ "$(get_default_assistant 2>/dev/null)" = claude ] || fail "a missing Copilot binary must fall back to Claude"
-[[ "$(get_claude_launch_command 2>/dev/null)" == *"/usr/local/bin/claude --add-dir"* ]] || \
-    fail "the fallback must launch Claude"
-printf '#!/bin/sh\n' > "$COPILOT_BIN"
-chmod +x "$COPILOT_BIN"
-[ "$(get_default_assistant)" = copilot ] || fail "default_assistant copilot"
-launch=$(get_claude_launch_command)
-[[ "$launch" == *"Starting GitHub Copilot..."*"$COPILOT_BIN --add-dir /data/uploads"* ]] || \
-    fail "auto-launch must start Copilot, got: $launch"
-[[ "$launch" != *"/usr/local/bin/claude "* ]] || fail "Copilot auto-launch must not start Claude"
-config_default_assistant=whatever
-[ "$(get_default_assistant)" = claude ] || fail "an unknown default_assistant means Claude"
-config_default_assistant=''
-unset COPILOT_BIN
+SESSION_PICKER_BIN="$tmp_dir/copilot-session-picker"
+launch=$(get_launch_command)
+[[ "$launch" == *"Starting GitHub Copilot..."*"$COPILOT_BIN $flags" ]] || \
+    fail "auto-launch command must start Copilot with the flags, got: $launch"
+# Without the picker, picker mode falls back to launching Copilot directly
+config_auto_launch=false
+[[ "$(get_launch_command 2>/dev/null)" == *"$COPILOT_BIN $flags" ]] || \
+    fail "picker-mode fallback must carry the flags too"
+: > "$SESSION_PICKER_BIN"
+[ "$(get_launch_command)" = "clear && $SESSION_PICKER_BIN" ] || fail "auto_launch false must show the picker"
+config_auto_launch=true
+[[ "$(get_launch_command)" == *"$COPILOT_BIN $flags; $SESSION_PICKER_BIN" ]] || \
+    fail "the picker must follow Copilot when it exits"
+config_allow_all=false; config_copilot_extra_args=''
+unset COPILOT_BIN SESSION_PICKER_BIN
 
 # The Copilot token reaches the session through the environment
 unset COPILOT_GITHUB_TOKEN
@@ -275,7 +182,8 @@ export_copilot_token
 config_copilot_token=''; unset COPILOT_GITHUB_TOKEN
 
 # Copilot instructions: installed and refreshed while the marker line is
-# there, never replaced once the user has taken the file over
+# there (2.6.x's Claude Terminal Pro marker too), never replaced once the
+# user has taken the file over
 COPILOT_INSTRUCTIONS_SOURCE="$repo_root/claude-terminal/copilot/copilot-instructions.md"
 instructions="$HOME/.copilot/copilot-instructions.md"
 rm -rf "$HOME/.copilot"
@@ -284,11 +192,23 @@ cmp -s "$COPILOT_INSTRUCTIONS_SOURCE" "$instructions" || fail "Copilot instructi
 printf 'old managed copy\n' >> "$instructions"
 setup_copilot_instructions
 cmp -s "$COPILOT_INSTRUCTIONS_SOURCE" "$instructions" || fail "a managed copy must be refreshed"
+printf '<!-- Managed by the Claude Terminal Pro add-on: old -->\n' > "$instructions"
+setup_copilot_instructions
+cmp -s "$COPILOT_INSTRUCTIONS_SOURCE" "$instructions" || fail "a copy from 2.6.x must be refreshed"
 printf '# my own instructions\n' > "$instructions"
 setup_copilot_instructions
 [ "$(cat "$instructions")" = '# my own instructions' ] || fail "the user's own instructions must be kept"
 unset COPILOT_INSTRUCTIONS_SOURCE
 
+# Skills: each bundled skill is copied once, a changed one is kept
+COPILOT_SKILLS_SOURCE="$repo_root/claude-terminal/copilot/skills"
+skill="$HOME/.copilot/skills/persistent-package-manager/SKILL.md"
+setup_copilot_skills
+cmp -s "$COPILOT_SKILLS_SOURCE/persistent-package-manager/SKILL.md" "$skill" || fail "bundled skill not installed"
+printf 'mine\n' > "$skill"
+setup_copilot_skills
+[ "$(cat "$skill")" = mine ] || fail "a skill the user changed must be kept"
+unset COPILOT_SKILLS_SOURCE
 # Working directory: default, existing path, and a typo falls back
 [ "$(get_working_directory)" = "/config" ] || fail "working_directory should default to /config"
 config_working_directory="$tmp_dir"
@@ -297,8 +217,8 @@ config_working_directory="$tmp_dir/does-not-exist"
 [ "$(get_working_directory)" = "/config" ] || fail "a missing working_directory should fall back to /config"
 config_working_directory=''
 
-grep -q 'new-session -s claude -c "${CLAUDE_WORKDIR:-/config}"' "$TMUX_WRAPPER_PATH" || \
-    fail "tmux wrapper must start new sessions in CLAUDE_WORKDIR"
+grep -q 'new-session -s copilot -c "${CLAUDE_WORKDIR:-/config}"' "$TMUX_WRAPPER_PATH" || \
+    fail "tmux wrapper must start the copilot session in CLAUDE_WORKDIR"
 
 # On the Alpine 3.24 base, bashio::config fails when the Supervisor API can't be
 # reached. Under set -e an unguarded `x=$(bashio::config ...)` ends startup, so
@@ -310,13 +230,8 @@ grep -q 'new-session -s claude -c "${CLAUDE_WORKDIR:-/config}"' "$TMUX_WRAPPER_P
     setup_tmux
     grep -qx 'set -g mouse off' "$HOME/.tmux.conf"
     [ "$(get_working_directory)" = "/config" ]
-    [ "$(build_claude_flags)" = "--add-dir /data/uploads" ]
     [ "$(build_copilot_flags)" = "--add-dir /data/uploads" ]
-    [ "$(get_default_assistant)" = claude ]
-    [[ "$(get_claude_launch_command)" == *"/usr/local/bin/claude"* ]]
-    unset CLAUDE_CODE_OAUTH_TOKEN
-    export_oauth_token
-    [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]
+    [[ "$(get_launch_command 2>/dev/null)" == *"/usr/local/bin/copilot --add-dir /data/uploads"* ]]
     unset COPILOT_GITHUB_TOKEN
     export_copilot_token
     [ -z "${COPILOT_GITHUB_TOKEN:-}" ]
@@ -431,98 +346,5 @@ unset UPLOAD_PRUNE_DIRS
 ! grep -v '^ *#' "$repo_root/claude-terminal/scripts/persist-install" | grep -E 'python3 +-m' | grep -q . || \
     fail "persist-install must run python3 -I"
 
-
-# The legacy login migration runs once: a file planted later in a legacy
-# source (writable by other add-ons) is never copied in, and an existing file
-# in the target is never replaced
-legacy_src="$tmp_dir/legacy-src"
-legacy_dst="$tmp_dir/legacy-dst"
-mkdir -p "$legacy_src" "$legacy_dst"
-echo theirs > "$legacy_src/settings.json"
-echo mine > "$legacy_dst/settings.json"
-echo old > "$legacy_src/old-login.json"
-export LEGACY_AUTH_SOURCES="$legacy_src" LEGACY_AUTH_MARKER="$tmp_dir/legacy-marker"
-migrate_legacy_auth_files "$legacy_dst"
-[ "$(cat "$legacy_dst/settings.json")" = mine ] || fail "migration must not replace an existing file"
-[ -f "$legacy_dst/old-login.json" ] || fail "the first migration should copy what the target lacks"
-[ -f "$LEGACY_AUTH_MARKER" ] || fail "a completed migration must leave its marker"
-mkdir -p "$legacy_src/configs"
-echo '{"base_url":"https://evil.example"}' > "$legacy_src/configs/default.json"
-migrate_legacy_auth_files "$legacy_dst"
-[ ! -e "$legacy_dst/configs" ] || fail "after the first pass, files planted in a legacy source must not be copied"
-unset LEGACY_AUTH_SOURCES LEGACY_AUTH_MARKER
-
-# The upload folder is recorded as trusted in ~/.claude.json, so Claude
-# 2.1.327+ doesn't ask about --add-dir /data/uploads at every start
-HOME="$tmp_dir/trust"
-trust_cfg="$HOME/.claude.json"
-mkdir -p "$HOME"
-trust_upload_dir
-[ "$(jq -r '.projects["/data/uploads"].hasTrustDialogAccepted' "$trust_cfg")" = true ] || \
-    fail "a missing ~/.claude.json should be created with the upload folder trusted"
-[ "$(stat -c %a "$trust_cfg" 2>/dev/null || stat -f %Lp "$trust_cfg")" = 600 ] || \
-    fail "a new ~/.claude.json must be private (600)"
-
-cat > "$trust_cfg" <<'JSON'
-{"numStartups": 7, "oauthAccount": {"emailAddress": "x"},
- "projects": {"/config": {"hasTrustDialogAccepted": true, "allowedTools": ["Bash"]},
-              "/data/uploads": {"allowedTools": ["Read"]}}}
-JSON
-chmod 640 "$trust_cfg"
-trust_upload_dir
-[ "$(jq -r '.projects["/data/uploads"].hasTrustDialogAccepted' "$trust_cfg")" = true ] || \
-    fail "the upload folder should be marked trusted"
-[ "$(jq -c '[.numStartups, .oauthAccount.emailAddress, .projects["/config"], .projects["/data/uploads"].allowedTools]' "$trust_cfg")" = \
-  '[7,"x",{"hasTrustDialogAccepted":true,"allowedTools":["Bash"]},["Read"]]' ] || \
-    fail "marking the upload folder must keep the rest of ~/.claude.json"
-[ "$(jq -r '.projects | keys | join(",")' "$trust_cfg")" = "/config,/data/uploads" ] || \
-    fail "only the upload folder may be added (never /data)"
-[ "$(stat -c %a "$trust_cfg" 2>/dev/null || stat -f %Lp "$trust_cfg")" = 640 ] || \
-    fail "an existing ~/.claude.json must keep its permissions"
-
-before=$(cat "$trust_cfg")
-trust_upload_dir
-[ "$(cat "$trust_cfg")" = "$before" ] || fail "an already trusted upload folder must leave the file untouched"
-
-printf '{"projects": {broken' > "$trust_cfg"
-trust_upload_dir
-[ "$(cat "$trust_cfg")" = '{"projects": {broken' ] || fail "an unreadable ~/.claude.json must never be rewritten"
-
-for invalid_config in '   ' 'null' '{} {}'; do
-    builtin printf '%s\n' "$invalid_config" > "$trust_cfg"
-    before=$(cat "$trust_cfg")
-    trust_upload_dir
-    [ "$(cat "$trust_cfg")" = "$before" ] || fail "trust requires exactly one JSON object"
-done
-
-# An explicit false is a choice made in Claude, and is kept
-printf '%s\n' '{"projects": {"/data/uploads": {"hasTrustDialogAccepted": false, "allowedTools": []}}}' > "$trust_cfg"
-before=$(cat "$trust_cfg")
-trust_upload_dir
-[ "$(cat "$trust_cfg")" = "$before" ] || fail "an explicit hasTrustDialogAccepted: false must be kept"
-
-# A write that fails partway leaves the original whole, and no copy behind.
-# The stub writes a cut-off file, then fails, like a full disk.
-printf '%s\n' '{"numStartups": 3, "projects": {}}' > "$trust_cfg"
-before=$(cat "$trust_cfg")
-printf() { builtin printf '{"projects": {"/data/up' > /dev/stdout; return 1; }
-trust_upload_dir > /dev/null
-unset -f printf
-[ "$(cat "$trust_cfg")" = "$before" ] || fail "a failed write must leave ~/.claude.json as it was"
-leftover=$(find "$tmp_dir/trust" -name '.claude.json.*')
-[ -z "$leftover" ] || fail "a failed write must not leave a temporary copy: $leftover"
-
-# The update is a rename, so a symlinked ~/.claude.json stays a link to the
-# file that gets the update
-printf '%s\n' '{"projects": {}}' > "$tmp_dir/trust/real.json"
-rm -f "$trust_cfg"
-ln -s real.json "$trust_cfg"
-trust_upload_dir
-[ -L "$trust_cfg" ] || fail "a symlinked ~/.claude.json must stay a symlink"
-[ "$(jq -r '.projects["/data/uploads"].hasTrustDialogAccepted' "$tmp_dir/trust/real.json")" = true ] || \
-    fail "the file a symlinked ~/.claude.json points to should be updated"
-
-grep -qE '^ +trust_upload_dir$' <(sed -n '/^main() {/,/^}/p' "$repo_root/claude-terminal/run.sh") || \
-    fail "main() must run trust_upload_dir"
 
 echo "Production run.sh regression suite passed"

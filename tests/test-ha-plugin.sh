@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# setup_ha_plugin: installs the bundled Home Assistant plugin once, updates it
-# when the image ships a newer version, and never overrides the user's choice
-# to disable it. Uses a fake `claude` that records calls and keeps plugin state.
+# setup_ha_plugin: installs the bundled Home Assistant plugin into Copilot CLI
+# once, follows the home_assistant_plugin option, and never overrides the
+# user's own choice made with /plugin. Uses a fake `copilot` that records
+# calls and keeps plugin state.
 set -euo pipefail
 
 repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
@@ -35,38 +36,37 @@ mkdir -p "$HOME"
 # Bundled marketplace
 export HA_PLUGIN_MARKETPLACE_DIR="$tmp_dir/mkt"
 mkdir -p "$HA_PLUGIN_MARKETPLACE_DIR/homeassistant-config/.claude-plugin"
-bundle() { printf '{"name":"homeassistant-config","version":"%s"}\n' "$1" \
-    > "$HA_PLUGIN_MARKETPLACE_DIR/homeassistant-config/.claude-plugin/plugin.json"; }
-bundle 2.0.0
+printf '{"name":"homeassistant-config","version":"2.1.4"}\n' \
+    > "$HA_PLUGIN_MARKETPLACE_DIR/homeassistant-config/.claude-plugin/plugin.json"
 
-# Fake claude: state in $FAKE (installed version + enabled flag), calls in $CALLS
+# Fake copilot: state in $FAKE (installed + enabled flag), calls in $CALLS.
+# Its `plugin list --json` has the shape Copilot CLI 1.0 prints.
 export FAKE="$tmp_dir/fake" CALLS="$tmp_dir/calls"
 mkdir -p "$tmp_dir/bin" "$FAKE"
-cat > "$tmp_dir/bin/claude" <<'SH'
+cat > "$tmp_dir/bin/copilot" <<'SH'
 #!/usr/bin/env bash
 [ "$1" = plugin ] || exit 1
 shift
 echo "$*" >> "$CALLS"
-mkt="$HA_PLUGIN_MARKETPLACE_DIR/homeassistant-config/.claude-plugin/plugin.json"
-case "$1 $2" in
+id=homeassistant-config@claude-homeassistant-plugins
+case "$*" in
     "list --json")
-        if [ -f "$FAKE/version" ]; then
-            printf '[{"id":"homeassistant-config@claude-homeassistant-plugins","version":"%s","enabled":%s}]\n' \
-                "$(cat "$FAKE/version")" "$(cat "$FAKE/enabled")"
+        if [ -f "$FAKE/enabled" ]; then
+            printf '[{"name":"homeassistant-config","enabled":%s,"source":"live","marketplace":"claude-homeassistant-plugins","version":"2.1.4"},{"name":"browser-use","enabled":false,"source":"builtin","marketplace":"","version":"0.2.1"}]\n' \
+                "$(cat "$FAKE/enabled")"
         else
-            echo '[]'
+            echo '[{"name":"browser-use","enabled":false,"source":"builtin","marketplace":"","version":"0.2.1"}]'
         fi ;;
-    "marketplace add"|"marketplace update") : ;;
-    "install homeassistant-config@claude-homeassistant-plugins")
-        jq -r .version "$mkt" > "$FAKE/version"; echo true > "$FAKE/enabled" ;;
-    "update homeassistant-config@claude-homeassistant-plugins")
-        jq -r .version "$mkt" > "$FAKE/version" ;;
-    "disable homeassistant-config@claude-homeassistant-plugins") echo false > "$FAKE/enabled" ;;
-    "enable homeassistant-config@claude-homeassistant-plugins") echo true > "$FAKE/enabled" ;;
+    "marketplace add "*)
+        [ -f "$FAKE/marketplace" ] && exit 1
+        touch "$FAKE/marketplace" ;;
+    "install $id") [ -f "$FAKE/marketplace" ] || exit 1; echo true > "$FAKE/enabled" ;;
+    "disable $id") echo false > "$FAKE/enabled" ;;
+    "enable $id") echo true > "$FAKE/enabled" ;;
     *) exit 1 ;;
 esac
 SH
-chmod +x "$tmp_dir/bin/claude"
+chmod +x "$tmp_dir/bin/copilot"
 export PATH="$tmp_dir/bin:$PATH"
 
 calls() { cat "$CALLS" 2>/dev/null || true; }
@@ -78,21 +78,17 @@ calls | grep -qx 'marketplace add .*' || fail "first start must register the mar
 calls | grep -qx 'install homeassistant-config@claude-homeassistant-plugins' || fail "first start must install"
 [ "$(cat "$FAKE/enabled")" = true ] || fail "plugin should be enabled after install"
 
-# 2. Second start with the same image does nothing
+# 2. Second start does nothing
 reset_calls
 setup_ha_plugin
-[ -z "$(calls)" ] || fail "unchanged start must not call claude: $(calls)"
+[ -z "$(calls)" ] || fail "unchanged start must not call copilot: $(calls)"
 
-# 3. User disables it with /plugin; a new image updates but keeps it disabled
+# 3. The user disables it with /plugin: later starts keep it disabled
 echo false > "$FAKE/enabled"
-bundle 2.1.0
 reset_calls
 setup_ha_plugin
-calls | grep -qx 'update homeassistant-config@claude-homeassistant-plugins' || fail "new bundled version must update"
-calls | grep -q '^install ' && fail "must not reinstall (that re-enables it)"
-calls | grep -q '^enable ' && fail "must not re-enable a plugin the user disabled"
-[ "$(cat "$FAKE/version")" = 2.1.0 ] || fail "plugin should be at 2.1.0"
-[ "$(cat "$FAKE/enabled")" = false ] || fail "user's disable must survive the update"
+[ -z "$(calls)" ] || fail "must not touch a plugin the user disabled: $(calls)"
+[ "$(cat "$FAKE/enabled")" = false ] || fail "user's disable must survive a restart"
 
 # 4. Option off disables it
 echo true > "$FAKE/enabled"
@@ -107,19 +103,38 @@ config_ha_plugin=true
 reset_calls
 setup_ha_plugin
 calls | grep -qx 'enable homeassistant-config@claude-homeassistant-plugins' || fail "option back on must enable"
+calls | grep -q '^install ' && fail "an installed plugin must be enabled, not reinstalled"
 [ "$(cat "$FAKE/enabled")" = true ] || fail "plugin should be enabled again"
 
 # 6. Option off on a fresh install never installs it
-rm -rf "${FAKE:?}"/* "$HOME/.claude"
+rm -rf "${FAKE:?}"/* "$HOME/.copilot"
 config_ha_plugin=false
 reset_calls
 setup_ha_plugin
 calls | grep -q '^install ' && fail "option off must not install"
 
-# 7. Not bundled or no claude: silent no-op
+# 7. A marketplace registered earlier (a failed add) still installs
 config_ha_plugin=true
-rm -rf "$HOME/.claude"
+rm -rf "$HOME/.copilot"
+touch "$FAKE/marketplace"
+reset_calls
+setup_ha_plugin
+[ "$(cat "$FAKE/enabled" 2>/dev/null)" = true ] || fail "an already registered marketplace must not stop the install"
+
+# 8. A failed install is retried on the next start
+rm -rf "${FAKE:?}"/* "$HOME/.copilot"
+chmod -x "$tmp_dir/bin/copilot"; printf '#!/bin/sh\n[ "$2" = install ] && exit 1\nexec "%s" "$@"\n' "$tmp_dir/bin/copilot.real" > "$tmp_dir/bin/copilot.wrap"
+mv "$tmp_dir/bin/copilot" "$tmp_dir/bin/copilot.real"; chmod +x "$tmp_dir/bin/copilot.real"
+mv "$tmp_dir/bin/copilot.wrap" "$tmp_dir/bin/copilot"; chmod +x "$tmp_dir/bin/copilot"
+setup_ha_plugin
+[ ! -f "$HOME/.copilot/.addon-ha-plugin" ] || fail "a failed install must not be recorded as done"
+mv -f "$tmp_dir/bin/copilot.real" "$tmp_dir/bin/copilot"
+setup_ha_plugin
+[ "$(cat "$FAKE/enabled" 2>/dev/null)" = true ] || fail "the next start must retry the install"
+
+# 9. Not bundled or no copilot: silent no-op
+rm -rf "$HOME/.copilot"
 HA_PLUGIN_MARKETPLACE_DIR="$tmp_dir/missing" setup_ha_plugin || fail "missing bundle must not fail"
-PATH="/usr/bin:/bin" setup_ha_plugin || fail "missing claude must not fail"
+PATH="/usr/bin:/bin" setup_ha_plugin || fail "missing copilot must not fail"
 
 echo "ha plugin setup: all checks passed"

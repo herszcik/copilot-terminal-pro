@@ -1,5 +1,5 @@
-<!-- Managed by the Claude Terminal Pro add-on: replaced on every start while this line is here. Delete this line to keep your own edits. -->
-# Running inside the Claude Terminal Pro add-on for Home Assistant
+<!-- Managed by the Copilot Terminal Pro add-on: replaced on every start while this line is here. Delete this line to keep your own edits. -->
+# Running inside the Copilot Terminal Pro add-on for Home Assistant
 
 You are running as root in a Home Assistant add-on container (Alpine Linux).
 

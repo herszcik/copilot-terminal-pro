@@ -3,12 +3,12 @@
 # configuration must match one in config.yaml's schema, and every key under
 # network one in its ports (scripts/check-addon-metadata.py checks both).
 configuration:
-  auto_launch_claude:
-    name: Start the assistant automatically
+  auto_launch:
+    name: Start Copilot automatically
     description: >-
-      Start the assistant chosen in Default assistant (Claude or Copilot) as
-      soon as the terminal opens. Turn off to see the session picker first
-      (new session, continue, resume, shell and more).
+      Start GitHub Copilot as soon as the terminal opens. Turn off to see the
+      session picker first (new session, continue, resume, login, shell and
+      more).
   tmux_mouse:
     name: tmux mouse mode
     description: >-
@@ -17,34 +17,35 @@ configuration:
   working_directory:
     name: Working directory
     description: >-
-      The folder the terminal, Claude and Copilot start in, e.g.
-      /config/my_repo. Empty starts in /config. A folder that doesn't exist
-      falls back to /config with a warning in the log.
-  claude_code_oauth_token:
-    name: Claude Code OAuth token
+      The folder the terminal and Copilot start in, e.g. /config/my_repo.
+      Empty starts in /config. A folder that doesn't exist falls back to
+      /config with a warning in the log.
+  copilot_github_token:
+    name: GitHub Copilot token
     description: >-
-      A long-lived token from claude setup-token, for when the browser login
-      is impractical. Empty logs in through the browser as usual. Never
-      logged, but stored in the add-on configuration and in backups. Doesn't
-      work with Remote Control.
-  dangerously_skip_permissions:
-    name: Skip permission prompts (dangerous)
+      A fine-grained GitHub token with the Copilot Requests permission, so
+      Copilot works without logging in. Empty: log in once with the session
+      picker or /login in Copilot. Never logged, but stored in the add-on
+      configuration and in backups. Classic ghp_ tokens are not accepted, and
+      an organization's Copilot Business plan may not allow these tokens.
+  allow_all:
+    name: Allow everything without asking (dangerous)
     description: >-
-      Run Claude with --dangerously-skip-permissions and Copilot with
-      --allow-all: they edit files and run commands as root without asking
-      first. A mistake, or a prompt injection in anything they read, can
-      change your configuration. See Security in the Documentation tab.
-  enable_remote_control:
-    name: Remote Control
+      Run Copilot with --allow-all: it runs commands, edits files and opens
+      URLs as root without asking first. A mistake, or a prompt injection in
+      anything Copilot reads, can change your configuration. See Security in
+      the Documentation tab.
+  copilot_extra_args:
+    name: Extra Copilot arguments
     description: >-
-      Start Claude with --remote-control, so the same session can also be
-      driven from the Claude mobile app or claude.ai/code. Needs a normal
-      claude.ai login, not the OAuth token or an API key.
-  claude_extra_args:
-    name: Extra Claude arguments
+      Flags added to every Copilot launch, e.g. --autopilot or --model
+      followed by a name from /model. Quoting works as in a shell.
+  copilot_auto_update:
+    name: Update Copilot automatically
     description: >-
-      Flags added to every Claude launch, e.g. --model claude-sonnet-5-5.
-      Quoting works as in a shell.
+      Let Copilot download newer versions of itself into /data/.cache (left
+      out of backups) when it starts. Turn off to stay on the version in the
+      add-on image; add-on updates still bring new versions.
   persistent_apk_packages:
     name: Alpine packages to install
     description: >-
@@ -55,17 +56,6 @@ configuration:
     description: >-
       pip packages installed into the persistent Python environment in
       /data/packages on each start.
-  use_persistent_claude:
-    name: Use a persistent Claude Code install
-    description: >-
-      Use Claude Code from /data/npm instead of the version in the image,
-      installing it there on the next start if it's missing. For advanced
-      users; it is left out of backups and reinstalled after a restore.
-  auto_update_claude_on_start:
-    name: Update Claude Code on start
-    description: >-
-      Update the persistent install in /data/npm on each start. Only used
-      with the persistent Claude Code install on.
   init_commands:
     name: Startup commands
     description: >-
@@ -86,40 +76,20 @@ configuration:
   statusline:
     name: Status line
     description: >-
-      The bar under Claude's and Copilot's prompt, one piece per line in
-      display order.
-      Claude: model, context, folder, duration, lines, usage, tokens. Home:
-      alerts, repairs, automations, backup, disk, core, updates, unavailable,
-      battery, people, weather. Add an entity as sensor.x or CO2=sensor.x,
-      --- for a new line, -sensor.car_* to leave entities out of the home
-      pieces. Empty is the default layout, off removes it. A status line you
-      made with /statusline is never replaced.
+      The bar under Copilot's prompt, one piece per line in display order.
+      Session: model, context, folder, duration, lines, usage (AI credits),
+      tokens. Home: alerts, repairs, automations, backup, disk, core, updates,
+      unavailable, battery, people, weather. Add an entity as sensor.x or
+      CO2=sensor.x, --- for a new line, -sensor.car_* to leave entities out of
+      the home pieces. Empty is the default layout, off removes it. A status
+      line you set up yourself is never replaced.
   home_assistant_plugin:
-    name: Home Assistant plugin for Claude
+    name: Home Assistant plugin
     description: >-
-      Install the bundled homeassistant-config plugin, which teaches Claude
-      current Home Assistant syntax and checks every YAML file it edits. Adds
-      /ha-check, /ha-upgrade and /ha-find-duplicates. Turn off to remove it
-      from Claude; /plugin can also disable it.
-  default_assistant:
-    name: Default assistant
-    description: >-
-      Which assistant starts when the terminal opens and when you press Enter
-      in the session picker: claude (Claude Code) or copilot (GitHub Copilot
-      CLI, needs a Copilot subscription). Both are always in the picker.
-  copilot_github_token:
-    name: GitHub Copilot token
-    description: >-
-      A fine-grained GitHub token with the Copilot Requests permission, so
-      Copilot works without logging in. Empty: log in once with /login in
-      Copilot. Never logged, but stored in the add-on configuration and in
-      backups. Classic ghp_ tokens are not accepted.
-  copilot_extra_args:
-    name: Extra Copilot arguments
-    description: >-
-      Flags added to every Copilot launch, e.g. --autopilot or
-      --no-auto-update (/model inside Copilot lists the models). Quoting works
-      as in a shell.
+      Install the bundled homeassistant-config plugin into Copilot. It teaches
+      Copilot current Home Assistant syntax, checks every YAML file it writes
+      and adds the ha-check, ha-upgrade and ha-find-duplicates skills. Turn
+      off to disable it.
 network:
   7680/tcp: >-
     Direct web UI access (with image paste). Not needed for ingress, and NOT

@@ -40,11 +40,11 @@ function isSensitive(relative) {
 }
 
 // Used only when the user has no git identity of their own
-const FALLBACK_IDENTITY = ['-c', 'user.name=Claude Terminal Pro', '-c', 'user.email=claude-terminal@localhost'];
+const FALLBACK_IDENTITY = ['-c', 'user.name=Copilot Terminal Pro', '-c', 'user.email=copilot-terminal@localhost'];
 
 // Written only when starting to track a /config that has no .gitignore.
 // Keeps secrets, databases, logs and things HA rewrites on its own out.
-const DEFAULT_GITIGNORE = `# Created by Claude Terminal Pro when it started tracking /config
+const DEFAULT_GITIGNORE = `# Created by Copilot Terminal Pro when it started tracking /config
 secrets.yaml
 .storage/
 .cloud/
@@ -190,7 +190,7 @@ function register(app) {
         }
         const add = await git(['add', '-A', ...SAFE_PATHSPEC], { timeout: COMMIT_TIMEOUT });
         if (!add.ok) return res.json({ ok: false, message: add.stderr || 'git add failed' });
-        const commit = await git([...await identityArgs(), 'commit', '-q', '--allow-empty', '-m', 'Starting point (Claude Terminal Pro)'], { timeout: COMMIT_TIMEOUT });
+        const commit = await git([...await identityArgs(), 'commit', '-q', '--allow-empty', '-m', 'Starting point (Copilot Terminal Pro)'], { timeout: COMMIT_TIMEOUT });
         res.json({ ok: commit.ok, message: commit.ok ? 'Now tracking changes in /config' : (commit.stderr || 'git commit failed') });
     }));
 
@@ -225,7 +225,7 @@ function register(app) {
         if (!top) return res.status(400).json({ ok: false, message: 'Not a git repository' });
         const add = await git(['add', '-A', ...SAFE_PATHSPEC], { timeout: COMMIT_TIMEOUT });
         if (!add.ok) return res.json({ ok: false, message: add.stderr || 'git add failed' });
-        const message = `Checkpoint ${new Date().toISOString().replace('T', ' ').slice(0, 16)} (Claude Terminal Pro)`;
+        const message = `Checkpoint ${new Date().toISOString().replace('T', ' ').slice(0, 16)} (Copilot Terminal Pro)`;
         const commit = await git([...await identityArgs(), 'commit', '-q', '-m', message], { timeout: COMMIT_TIMEOUT });
         if (!commit.ok && /nothing to commit/.test(commit.stdout + commit.stderr)) {
             return res.json({ ok: true, message: 'Nothing to accept' });

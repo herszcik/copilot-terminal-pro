@@ -127,7 +127,7 @@ jobs:
       - name: Built image metadata matches the release
         run: |
           test "$(docker image inspect claude-terminal-test --format '{{ index .Config.Labels "org.opencontainers.image.version" }}')" = "$TEST_VERSION"
-          test "$(docker image inspect claude-terminal-test --format '{{ index .Config.Labels "org.opencontainers.image.source" }}')" = 'https://github.com/ESJavadex/claude-code-ha'
+          test "$(docker image inspect claude-terminal-test --format '{{ index .Config.Labels "org.opencontainers.image.source" }}')" = 'https://github.com/herszcik/copilot-terminal-pro'
         env:
           TEST_VERSION: ${{ matrix.version }}
 
@@ -137,7 +137,7 @@ jobs:
         run: |
           docker run --rm --platform "$TEST_PLATFORM" --entrypoint sh claude-terminal-test -ec '
             node --version
-            claude --version
+            COPILOT_AUTO_UPDATE=false HOME=/tmp copilot --version
             ha --help
             gh --version
             ttyd --version

@@ -63,45 +63,13 @@ RUN ADDON_ARCH="${BUILD_ARCH}"; \
     printf '%s\n' "${ADDON_ARCH}" > /etc/addon-arch && \
     echo "Resolved add-on architecture: ${ADDON_ARCH} (BUILD_ARCH='${BUILD_ARCH}' TARGETARCH='${TARGETARCH}' uname='$(uname -m)')"
 
-# Install Claude Code CLI: the native musl binary, fetched straight from the
-# npm registry rather than by running https://claude.ai/install.sh, whose final
-# `claude install` step is an interactive TUI that can hang a no-TTY build
-# forever (ESJavadex/claude-code-ha#44) - and a hang never reaches a fallback.
-# The npm package is only a wrapper that installs this same binary; it is kept
-# as the fallback if the direct download fails. Approach adapted from
-# heytcass/home-assistant-addons 2.5.1.
-RUN set -o pipefail; \
-    ADDON_ARCH=$(cat /etc/addon-arch); \
-    case "${ADDON_ARCH}" in \
-        amd64)   CLAUDE_PKG="linux-x64-musl" ;; \
-        aarch64) CLAUDE_PKG="linux-arm64-musl" ;; \
-        *)       CLAUDE_PKG="" ;; \
-    esac; \
-    if [ -n "${CLAUDE_PKG}" ] \
-        && CLAUDE_VERSION=$(curl -fsSL --max-time 60 https://registry.npmjs.org/@anthropic-ai/claude-code/latest | jq -r .version) \
-        && [ -n "${CLAUDE_VERSION}" ] && [ "${CLAUDE_VERSION}" != "null" ] \
-        && mkdir -p /tmp/claude-pkg \
-        && curl -fsSL --max-time 600 "https://registry.npmjs.org/@anthropic-ai/claude-code-${CLAUDE_PKG}/-/claude-code-${CLAUDE_PKG}-${CLAUDE_VERSION}.tgz" \
-            | tar -xz -C /tmp/claude-pkg package/claude \
-        && install -m 0755 /tmp/claude-pkg/package/claude /usr/local/bin/claude \
-        && timeout 60 /usr/local/bin/claude --version; then \
-        echo "Installed native Claude Code ${CLAUDE_VERSION} (${CLAUDE_PKG})"; \
-    else \
-        echo "Direct native download failed; falling back to npm install"; \
-        rm -f /usr/local/bin/claude; \
-        npm install -g @anthropic-ai/claude-code; \
-    fi; \
-    rm -rf /tmp/claude-pkg; \
-    if [ ! -x /usr/local/bin/claude ]; then \
-        echo "Claude Code install failed (direct download and npm)" >&2; exit 1; \
-    fi
-
-# Install GitHub Copilot CLI the same way: its npm package is a loader for a
-# per-platform native binary, and linuxmusl builds exist for both add-on
-# architectures. The smoke test runs with a throwaway HOME and no auto-update
-# so nothing from the build lands in the image. At runtime Copilot keeps its
-# own updates in $XDG_CACHE_HOME/copilot (/data/.cache, left out of backups).
-# Optional: a failed install only leaves Copilot out, Claude still works.
+# Install GitHub Copilot CLI: the native musl binary, fetched straight from the
+# npm registry. The npm package is only a loader for this per-platform binary,
+# and linuxmusl builds exist for both add-on architectures; `npm install -g` is
+# kept as the fallback if the direct download fails. The smoke test runs with a
+# throwaway HOME and no auto-update so nothing from the build lands in the
+# image. At runtime Copilot keeps its own updates in $XDG_CACHE_HOME/copilot
+# (/data/.cache, left out of backups).
 RUN set -o pipefail; \
     ADDON_ARCH=$(cat /etc/addon-arch); \
     case "${ADDON_ARCH}" in \
@@ -122,17 +90,17 @@ RUN set -o pipefail; \
     else \
         echo "Direct Copilot download failed; falling back to npm install"; \
         rm -f /usr/local/bin/copilot; \
-        if npm install -g @github/copilot \
+        npm install -g @github/copilot \
             && COPILOT_NPM_BIN=$(command -v copilot) \
-            && copilot_works "${COPILOT_NPM_BIN}"; then \
-            if [ "${COPILOT_NPM_BIN}" != /usr/local/bin/copilot ]; then \
+            && copilot_works "${COPILOT_NPM_BIN}" \
+            && if [ "${COPILOT_NPM_BIN}" != /usr/local/bin/copilot ]; then \
                 ln -sf "${COPILOT_NPM_BIN}" /usr/local/bin/copilot; \
             fi; \
-        else \
-            echo "WARNING: GitHub Copilot CLI could not be installed; the add-on will run without it" >&2; \
-        fi; \
     fi; \
-    rm -rf /tmp/copilot-pkg /tmp/copilot-home
+    rm -rf /tmp/copilot-pkg /tmp/copilot-home; \
+    if [ ! -x /usr/local/bin/copilot ]; then \
+        echo "GitHub Copilot CLI install failed (direct download and npm)" >&2; exit 1; \
+    fi
 
 # Install Home Assistant CLI (ha command), latest release
 RUN ADDON_ARCH=$(cat /etc/addon-arch); \
@@ -151,20 +119,22 @@ RUN ADDON_ARCH=$(cat /etc/addon-arch); \
     chmod +x /usr/bin/ha && \
     echo "Home Assistant CLI ${HA_VERSION} installed successfully"
 
-# Home Assistant plugin for Claude Code (current HA syntax, YAML checks after
-# every edit). Pinned to a release tag of ESJavadex/claude-homeassistant-plugins
-# and installed from this local copy on first start (setup_ha_plugin in run.sh),
-# so startup never needs the network. Bump the tag to ship a newer plugin.
-ARG HA_PLUGINS_REF=v2.1.4
+# Home Assistant plugin (current HA syntax, YAML checks after every edit),
+# written for Claude Code and installed into Copilot CLI, which runs Claude
+# Code plugins. Installed from this local copy on start (setup_ha_plugin in
+# run.sh), so startup never needs the network. Pinned to a tag of the
+# herszcik fork, which adds the fix for Copilot's apply_patch edits
+# (ESJavadex/claude-homeassistant-plugins#12); switch back to an upstream
+# release tag once that is merged and released.
+ARG HA_PLUGINS_REPO=https://github.com/herszcik/claude-homeassistant-plugins.git
+ARG HA_PLUGINS_REF=v2.1.4-copilot.1
 RUN git clone --quiet --depth 1 --branch "${HA_PLUGINS_REF}" \
-        https://github.com/ESJavadex/claude-homeassistant-plugins.git \
+        "${HA_PLUGINS_REPO}" \
         /opt/claude-plugins/claude-homeassistant-plugins \
     && cd /opt/claude-plugins/claude-homeassistant-plugins \
     && rm -rf .git .github homeassistant-config/tests \
     && jq -e '.version' homeassistant-config/.claude-plugin/plugin.json
 
-# Create directory for Claude configuration and set working directory
-RUN mkdir -p /config/claude-config
 WORKDIR /config
 
 # Copy and install image service
@@ -177,7 +147,6 @@ RUN cd /opt/image-service \
 # Copy startup script and modular scripts
 COPY run.sh /run.sh
 COPY scripts/ /opt/scripts/
-COPY .claude/ /opt/.claude/
 COPY copilot/ /opt/copilot/
 RUN chmod +x /run.sh \
     && chmod +x /opt/scripts/*.sh
@@ -185,9 +154,9 @@ RUN chmod +x /run.sh \
 # Supervisor supplies config.yaml's version; CI does the same. A local build
 # without release arguments is explicitly marked as a development image.
 ARG BUILD_VERSION=dev
-LABEL org.opencontainers.image.title="Claude Terminal Pro" \
-    org.opencontainers.image.description="Claude Code terminal for Home Assistant with persistent auth, packages and file uploads" \
-    org.opencontainers.image.source="https://github.com/ESJavadex/claude-code-ha" \
+LABEL org.opencontainers.image.title="Copilot Terminal Pro" \
+    org.opencontainers.image.description="GitHub Copilot CLI terminal for Home Assistant with persistent auth, packages and file uploads" \
+    org.opencontainers.image.source="https://github.com/herszcik/copilot-terminal-pro" \
     org.opencontainers.image.licenses="MIT" \
     org.opencontainers.image.version="${BUILD_VERSION}"
 

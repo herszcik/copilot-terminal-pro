@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Claude Terminal Pro - Image Upload Service
+ * Copilot Terminal Pro - Image Upload Service
  *
  * Lightweight Express server that handles file uploads (images, PDFs, text,
  * anything Claude can read) from browser paste/drag-drop.
@@ -200,7 +200,7 @@ if (!ALLOW_DIRECT_ACCESS) {
 }
 
 server.listen(PORT, '0.0.0.0', () => {
-    console.log(`Claude Terminal Image Service running on port ${PORT}`);
+    console.log(`Copilot Terminal Image Service running on port ${PORT}`);
     console.log(`Upload directory: ${UPLOAD_DIR}`);
     console.log(`ttyd terminal on port: ${TTYD_PORT}`);
     console.log(`Terminal proxy available at /terminal/`);

@@ -1,12 +1,12 @@
 #!/bin/bash
 # Install the working tree on a Home Assistant box as a separate *local*
-# add-on, "Claude Terminal (dev)", to test changes on real HA (ingress,
-# notifications, Remote Control, backups) without a version bump, a push or
+# add-on, "Copilot Terminal (dev)", to test changes on real HA (ingress,
+# notifications, backups) without a version bump, a push or
 # a release. Adapted from heytcass/home-assistant-addons (#139).
 #
 #   scripts/dev-deploy.sh root@homeassistant.local   # copy, then build/install
 #   scripts/dev-deploy.sh --copy-only root@homeassistant.local
-#   scripts/dev-deploy.sh                            # only build dist/claude-terminal-dev/
+#   scripts/dev-deploy.sh                            # only build dist/copilot-terminal-dev/
 #
 # The target is an SSH login to a Home Assistant SSH add-on (Advanced SSH &
 # Web Terminal, or the official Terminal & SSH); both mount /addons and have
@@ -16,8 +16,8 @@
 #
 # The copy is changed so it can't be mistaken for, or collide with, the real
 # add-on:
-#   - slug claude_terminal_dev, name/panel "Claude Terminal (dev)": its own
-#     /data (log in to Claude once in it) and its own sidebar entry
+#   - slug copilot_terminal_dev, name/panel "Copilot Terminal (dev)": its own
+#     /data (log in to Copilot once in it) and its own sidebar entry
 #   - boot: manual, so it doesn't start with Home Assistant
 #   - backup_exclude patterns name the dev slug, so its backups match the
 #     real add-on's
@@ -31,7 +31,7 @@
 # Settings → Add-ons to set options and start it.
 #
 # Remove it when done: uninstall it in HA, then
-#   ssh <target> rm -rf /addons/claude-terminal-dev
+#   ssh <target> rm -rf /addons/copilot-terminal-dev
 set -euo pipefail
 
 copy_only=false
@@ -43,10 +43,10 @@ target="${1:-${DEV_DEPLOY_TARGET:-}}"
 
 repo_root=$(cd "$(dirname "$0")/.." && pwd)
 src="$repo_root/claude-terminal"
-dist="$repo_root/dist/claude-terminal-dev"
-remote_dir="/addons/claude-terminal-dev"
+dist="$repo_root/dist/copilot-terminal-dev"
+remote_dir="/addons/copilot-terminal-dev"
 # Local add-ons get the "local_" prefix in the Supervisor
-addon_slug="local_claude_terminal_dev"
+addon_slug="local_copilot_terminal_dev"
 
 commit=$(git -C "$repo_root" rev-parse --short HEAD 2>/dev/null || echo nogit)
 if [ -n "$(git -C "$repo_root" status --porcelain -- claude-terminal 2>/dev/null)" ]; then
@@ -69,23 +69,23 @@ dev_version="${version}-dev.${commit}.${stamp}"
 
 # GNU and BSD sed disagree on -i; write to a temp file instead
 sed \
-    -e 's/^name: .*/name: "Claude Terminal (dev)"/' \
-    -e 's/^slug: .*/slug: "claude_terminal_dev"/' \
-    -e 's/^panel_title: .*/panel_title: "Claude Terminal (dev)"/' \
+    -e 's/^name: .*/name: "Copilot Terminal (dev)"/' \
+    -e 's/^slug: .*/slug: "copilot_terminal_dev"/' \
+    -e 's/^panel_title: .*/panel_title: "Copilot Terminal (dev)"/' \
     -e "s/^version: .*/version: \"${dev_version}\"/" \
     -e '/^image: /d' \
     -e '/^boot: /d' \
-    -e 's|^\(  - "\*_\)claude_terminal_pro/|\1claude_terminal_dev/|' \
+    -e 's|^\(  - "\*_\)copilot_terminal_pro/|\1copilot_terminal_dev/|' \
     "$config" > "$config.tmp" && mv "$config.tmp" "$config"
 
 # A test copy shouldn't start with Home Assistant (the default is auto)
 printf '\n# dev-deploy: start only when asked\nboot: manual\n' >> "$config"
 
-grep -q '^slug: "claude_terminal_dev"' "$config" || {
+grep -q '^slug: "copilot_terminal_dev"' "$config" || {
     echo "Failed to rewrite the slug in $config" >&2; exit 1; }
 
 echo "Built local add-on: $dist"
-echo "  slug    claude_terminal_dev"
+echo "  slug    copilot_terminal_dev"
 echo "  version $dev_version"
 
 if [ -z "$target" ]; then
@@ -105,7 +105,7 @@ ssh "$target" "rm -rf '$remote_dir' && mkdir -p '$remote_dir'"
 tar -C "$dist" -cf - . | ssh "$target" "tar -xf - -C '$remote_dir'"
 
 if [ "$copy_only" = "true" ]; then
-    echo "Copied. In HA: Add-on Store → ⋮ → Check for updates → Claude Terminal (dev)."
+    echo "Copied. In HA: Add-on Store → ⋮ → Check for updates → Copilot Terminal (dev)."
     exit 0
 fi
 
@@ -120,9 +120,9 @@ if ssh "$target" "if ha apps --help >/dev/null 2>&1; then cmd=apps; else cmd=add
     { ha \$cmd update '$addon_slug' || \
       { echo 'Update failed; installing (expected on the first deploy) ...'; \
         ha \$cmd install '$addon_slug'; }; }"; then
-    echo "Done: Claude Terminal (dev) $dev_version"
+    echo "Done: Copilot Terminal (dev) $dev_version"
 else
     echo "The copy worked but the build/install step failed. Check the add-on's" >&2
-    echo "page in HA (Settings → Add-ons → Claude Terminal (dev)) for the build log." >&2
+    echo "page in HA (Settings → Add-ons → Copilot Terminal (dev)) for the build log." >&2
     exit 1
 fi

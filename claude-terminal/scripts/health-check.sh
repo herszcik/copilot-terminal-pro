@@ -1,7 +1,7 @@
 #!/usr/bin/with-contenv bashio
 # shellcheck shell=bash
 
-# Health check script for Claude Terminal add-on
+# Health check script for the Copilot Terminal Pro add-on
 # Validates environment and provides diagnostic information
 
 check_system_resources() {
@@ -73,89 +73,45 @@ check_node_installation() {
     fi
 }
 
-check_cpu_features() {
-    bashio::log.info "=== CPU Capability Check ==="
-
-    # Claude Code's runtime (Bun) requires AVX on x86-64. Hypervisor default
-    # CPU types (Proxmox/QEMU kvm64, qemu64) mask it even when the physical
-    # CPU has it, and every claude invocation then crashes or spins at 100%
-    # CPU with no output. Not applicable on ARM.
-    if [ "$(uname -m)" != "x86_64" ]; then
-        bashio::log.info "Architecture $(uname -m): AVX check not applicable ✓"
-        return 0
-    fi
-
-    if grep -q avx /proc/cpuinfo; then
-        bashio::log.info "CPU exposes AVX ✓"
-    else
-        bashio::log.error "CPU does not expose AVX ✗"
-        bashio::log.info "Claude Code's runtime (Bun) requires AVX; without it every"
-        bashio::log.info "claude invocation hangs at 100% CPU or crashes with SIGILL."
-        bashio::log.info "On a VM this usually means the hypervisor hides the host CPU:"
-        bashio::log.info "  • Proxmox/QEMU: set the VM's CPU type to 'host' (not kvm64/qemu64),"
-        bashio::log.info "    then fully shut the VM down and start it (a reboot is not enough)"
-        bashio::log.info "  • Other hypervisors: enable host CPU passthrough"
-        return 1
-    fi
-}
-
-check_claude_cli() {
-    bashio::log.info "=== Claude CLI Check ==="
-
-    local claude_path
-    if ! claude_path=$(command -v claude 2>/dev/null); then
-        bashio::log.error "Claude CLI not found ✗"
-        return 1
-    fi
-    bashio::log.info "Claude CLI found at: ${claude_path} ✓"
-
-    # Present and executable is not enough: a libc mismatch, a wrong-arch
-    # binary or a missing CPU feature all leave the file +x but unable to run.
-    # Actually run it, under a timeout so a hung binary can't stall startup.
-    if timeout 10 "$claude_path" --version >/dev/null 2>&1; then
-        bashio::log.info "Claude CLI runs: $(timeout 10 "$claude_path" --version 2>/dev/null) ✓"
-    else
-        bashio::log.error "Claude CLI is present but fails to run ✗"
-        bashio::log.info "Output of '${claude_path} --version':"
-        timeout 10 "$claude_path" --version 2>&1 | head -5 || true
-        return 1
-    fi
-}
-
-# Copilot is optional: a missing or broken binary is reported, never counted
-# as a failed check, since Claude still works without it.
 check_copilot_cli() {
     bashio::log.info "=== GitHub Copilot CLI Check ==="
 
     local copilot_path
     if ! copilot_path=$(command -v copilot 2>/dev/null); then
-        bashio::log.warning "GitHub Copilot CLI not found (optional)"
-        return 0
+        bashio::log.error "GitHub Copilot CLI not found ✗"
+        return 1
     fi
+    bashio::log.info "GitHub Copilot CLI found at: ${copilot_path} ✓"
+
+    # Present and executable is not enough: a libc mismatch or a wrong-arch
+    # binary leave the file +x but unable to run. Actually run it, under a
+    # timeout so a hung binary can't stall startup.
     if COPILOT_AUTO_UPDATE=false timeout 10 "$copilot_path" --version >/dev/null 2>&1; then
         bashio::log.info "GitHub Copilot CLI runs: $(COPILOT_AUTO_UPDATE=false timeout 10 "$copilot_path" --version 2>/dev/null | head -n 1) ✓"
     else
-        bashio::log.warning "GitHub Copilot CLI is present but fails to run (optional)"
+        bashio::log.error "GitHub Copilot CLI is present but fails to run ✗"
+        bashio::log.info "Output of '${copilot_path} --version':"
+        COPILOT_AUTO_UPDATE=false timeout 10 "$copilot_path" --version 2>&1 | head -5 || true
+        return 1
     fi
-    return 0
 }
 
 check_network_connectivity() {
     bashio::log.info "=== Network Connectivity Check ==="
 
     # Check DNS resolution first
-    if host claude.ai >/dev/null 2>&1 || nslookup claude.ai >/dev/null 2>&1; then
+    if host github.com >/dev/null 2>&1 || nslookup github.com >/dev/null 2>&1; then
         bashio::log.info "DNS resolution working ✓"
     else
         bashio::log.error "DNS resolution failing - check network configuration"
         bashio::log.info "Try setting custom DNS servers (e.g., 8.8.8.8, 1.1.1.1)"
     fi
 
-    # Try to reach Claude installer endpoint
-    if curl -s --head --connect-timeout 10 --max-time 15 https://claude.ai/install.sh > /dev/null; then
-        bashio::log.info "Can reach Claude installer ✓"
+    # Login and the GitHub API
+    if curl -s --head --connect-timeout 10 --max-time 15 https://github.com > /dev/null; then
+        bashio::log.info "Can reach github.com ✓"
     else
-        bashio::log.warning "Cannot reach Claude installer - this may affect Claude CLI installation"
+        bashio::log.warning "Cannot reach github.com - logging in to Copilot will fail"
         bashio::log.info "This could be due to:"
         bashio::log.info "  - Network proxy/firewall blocking access"
         bashio::log.info "  - DNS resolution issues"
@@ -174,17 +130,16 @@ check_network_connectivity() {
         bashio::log.info "  3. Check VM network adapter settings"
     fi
 
-    # Try to reach Anthropic API
-    if curl -s --head --connect-timeout 10 --max-time 15 https://api.anthropic.com > /dev/null; then
-        bashio::log.info "Can reach Anthropic API ✓"
+    # The Copilot API, where every prompt goes
+    if curl -s --head --connect-timeout 10 --max-time 15 https://api.githubcopilot.com > /dev/null; then
+        bashio::log.info "Can reach the Copilot API ✓"
     else
-        bashio::log.warning "Cannot reach Anthropic API - this may affect Claude functionality"
+        bashio::log.warning "Cannot reach api.githubcopilot.com - Copilot will not be able to answer"
     fi
 }
-
 run_diagnostics() {
     bashio::log.info "========================================="
-    bashio::log.info "Claude Terminal Add-on Health Check"
+    bashio::log.info "Copilot Terminal Pro Health Check"
     bashio::log.info "========================================="
 
     local errors=0
@@ -192,9 +147,7 @@ run_diagnostics() {
     check_system_resources || errors=$((errors + 1))
     check_directory_permissions || errors=$((errors + 1))
     check_node_installation || errors=$((errors + 1))
-    check_cpu_features || errors=$((errors + 1))
-    check_claude_cli || errors=$((errors + 1))
-    check_copilot_cli
+    check_copilot_cli || errors=$((errors + 1))
     check_network_connectivity || errors=$((errors + 1))
 
     bashio::log.info "========================================="
@@ -234,9 +187,8 @@ run_diagnostics() {
             bashio::log.info ""
             bashio::log.info "=== Virtual Environment Detected (Possibly Proxmox) ==="
             bashio::log.info "If running in Proxmox, ensure:"
-            bashio::log.info "  • VM CPU type is 'host' - the default kvm64/qemu64 types hide"
-            bashio::log.info "    AVX, which Claude Code requires (see CPU Capability Check above);"
-            bashio::log.info "    apply with a full VM shutdown + start, not a reboot"
+            bashio::log.info "  • VM CPU type is 'host' rather than kvm64/qemu64 for best"
+            bashio::log.info "    compatibility; apply with a full VM shutdown + start, not a reboot"
             bashio::log.info "  • VM has sufficient resources (2GB+ RAM)"
             bashio::log.info "  • Network device uses VirtIO (recommended)"
             bashio::log.info "  • Firewall rules allow container registry access"

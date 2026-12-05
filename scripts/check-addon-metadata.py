@@ -70,7 +70,7 @@ check(
 for field in ("title", "description", "source", "licenses"):
     check(bool(labels.get(f"org.opencontainers.image.{field}")), f"Dockerfile defines OCI {field}")
 check(
-    labels.get("org.opencontainers.image.source") == "https://github.com/ESJavadex/claude-code-ha",
+    labels.get("org.opencontainers.image.source") == "https://github.com/herszcik/copilot-terminal-pro",
     "OCI source points at this repository",
 )
 

@@ -7,7 +7,7 @@
          leaves layout alone and the prompt stays behind the keyboard until
          something else forces a redraw. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-    <title>Claude + Copilot Terminal</title>
+    <title>Copilot Terminal Pro</title>
     <style>
         * {
             margin: 0;
@@ -881,7 +881,7 @@
 <body>
     <div id="container">
         <div id="header">
-            <div id="header-title">Claude + Copilot Terminal<span id="addon-version"></span> - Voice, image & file support</div>
+            <div id="header-title">Copilot Terminal Pro<span id="addon-version"></span> - Voice, image & file support</div>
             <div style="display: flex; align-items: center; gap: 12px;">
                 <span id="status"></span>
                 <button id="files-btn" class="header-btn" title="Browse /config, recent changes and check the HA configuration">
@@ -904,7 +904,7 @@
                     <span>🎤</span>
                     <span class="btn-label">Voice Input</span>
                 </button>
-                <button id="upload-btn" class="header-btn" title="Upload files for Claude (or paste or drop them on the terminal)">
+                <button id="upload-btn" class="header-btn" title="Upload files for Copilot (or paste or drop them on the terminal)">
                     <span>📎</span>
                     <span class="btn-label">Upload</span>
                 </button>
@@ -2061,7 +2061,7 @@
                     const note = document.createElement('div');
                     note.className = 'changes-note';
                     note.append(
-                        'Track changes in ' + data.configDir + ' to see exactly what Claude edits, line by line, and undo any file.',
+                        'Track changes in ' + data.configDir + ' to see exactly what Copilot edits, line by line, and undo any file.',
                         document.createElement('br'), document.createElement('br'),
                         'This creates a local git repository there and saves the current state as the starting point. Nothing is uploaded anywhere. secrets.yaml, .storage, databases and logs are left out.'
                     );

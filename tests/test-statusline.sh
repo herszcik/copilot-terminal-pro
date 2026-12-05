@@ -13,7 +13,7 @@ fail() {
 
 strip_ansi() { sed 's/\x1b\[[0-9;]*m//g'; }
 
-# --- ha-statusline: the script Claude Code runs -----------------------------
+# --- ha-statusline: the script Copilot CLI runs -----------------------------
 
 export HA_STATUSLINE_CACHE_DIR="$tmp_dir/cache"
 export HA_STATUSLINE_CONFIG="$tmp_dir/ha-statusline.json"
@@ -78,39 +78,40 @@ jq 'del(.exclude)' "$HA_STATUSLINE_CONFIG" > "$tmp_dir/x.json" && cp "$tmp_dir/x
 "$script" --refresh || fail "refresh failed"
 [ "$(wc -l <<< "$home")" -eq 1 ] || fail "--home should be one line"
 
-# Default layout: two short lines, Claude then the home. Pieces with nothing
-# to say are left out; a reset time only shows once half the limit is used.
+# Default layout: two short lines, the session then the home. Pieces with
+# nothing to say are left out. The JSON has the shape Copilot CLI 1.0 sends.
 rm -f "$HA_STATUSLINE_CONFIG"
-claude_json=$(jq -nc --arg d "$tmp_dir" '{model: {display_name: "Opus"}, workspace: {current_dir: $d},
-    context_window: {used_percentage: 63.4, total_input_tokens: 45210, total_output_tokens: 3100},
-    cost: {total_duration_ms: 4320000, total_lines_added: 12, total_lines_removed: 3},
-    rate_limits: {five_hour: {used_percentage: 38, resets_at: 1800000000},
-                  seven_day: {used_percentage: 95, resets_at: 1800000000}}}')
-out=$("$script" <<< "$claude_json" | strip_ansi)
+session_json=$(jq -nc --arg d "$tmp_dir" '{model: {id: "auto", display_name: "GPT-6 Luna"}, workspace: {current_dir: $d},
+    context_window: {total_input_tokens: 45210, total_output_tokens: 3100, used_percentage: null,
+                     current_context_used_percentage: 63},
+    cost: {total_duration_ms: 4320000, total_lines_added: 12, total_lines_removed: 3, total_premium_requests: 2},
+    ai_used: {total_nano_aiu: 154274750, formatted: "0.15"}}')
+out=$("$script" <<< "$session_json" | strip_ansi)
 [ "$(wc -l <<< "$out")" -eq 2 ] || fail "expected two lines: $out"
-[ "$(sed -n 1p <<< "$out")" = "Opus │ ✍️  37% │ $(basename "$tmp_dir") │ 5h 62% │ 7d 5% ⟳ Fri 08:00" ] || \
+[ "$(sed -n 1p <<< "$out")" = "GPT-6 Luna │ ✍️  37% │ $(basename "$tmp_dir") │ AIC 0.15" ] || \
     fail "line 1 wrong: $(sed -n 1p <<< "$out")"
 [[ "$(sed -n 2p <<< "$out")" == "🏠 🚨 Kitchen smoke │ 🩺 multiple data disks"* ]] || fail "line 2 wrong: $(sed -n 2p <<< "$out")"
 [[ "$out" != *"👥"* && "$out" != *"☀"* && "$out" != *"unavailable"* ]] || \
     fail "people, weather and unavailable are not in the default layout: $out"
 
-# API-key users have no rate limits: the cost is shown instead
-out=$(jq -c 'del(.rate_limits) | .cost.total_cost_usd = 0.4213' <<< "$claude_json" | "$script" | strip_ansi)
-[[ "$(sed -n 1p <<< "$out")" == *'│ $0.42' ]] || fail "cost not shown: $(sed -n 1p <<< "$out")"
+# Without AI credits (older Copilot versions), premium requests are shown
+out=$(jq -c 'del(.ai_used)' <<< "$session_json" | "$script" | strip_ansi)
+[[ "$(sed -n 1p <<< "$out")" == *'│ PR 2' ]] || fail "premium requests not shown: $(sed -n 1p <<< "$out")"
 
-# Copilot sends the current context apart from its cumulative used_percentage
-out=$(jq -c '.context_window = {current_context_used_percentage: 20, used_percentage: 90}' <<< "$claude_json" \
-    | "$script" | strip_ansi)
-[[ "$(sed -n 1p <<< "$out")" == "Opus │ ✍️  80% │"* ]] || fail "Copilot context: $(sed -n 1p <<< "$out")"
+# The other session pieces: duration, lines and tokens
+printf '{"layout":[{"s":"duration"},{"s":"lines"},{"s":"tokens"}]}' > "$HA_STATUSLINE_CONFIG"
+[ "$("$script" <<< "$session_json" | strip_ansi)" = "1h12m │ +12/-3 │ in 45.2k · out 3.1k" ] || \
+    fail "duration, lines and tokens: $("$script" <<< "$session_json" | strip_ansi)"
+rm -f "$HA_STATUSLINE_CONFIG"
 
 # A new session: empty pieces disappear
 out=$("$script" < /dev/null | strip_ansi)
-[ "$(sed -n 1p <<< "$out")" = "Claude │ ✍️  100%" ] || fail "empty input line 1: $(sed -n 1p <<< "$out")"
-[ "$(wc -l <<< "$out")" -eq 2 ] || fail "expected the Claude line and the home line: $out"
+[ "$(sed -n 1p <<< "$out")" = "Copilot │ ✍️  100%" ] || fail "empty input line 1: $(sed -n 1p <<< "$out")"
+[ "$(wc -l <<< "$out")" -eq 2 ] || fail "expected the session line and the home line: $out"
 
-# A line that only has Claude pieces with nothing to say is dropped
+# A line that only has session pieces with nothing to say is dropped
 printf '{"layout":[{"s":"model"},{"s":"---"},{"s":"usage"},{"s":"tokens"}]}' > "$HA_STATUSLINE_CONFIG"
-[ "$("$script" < /dev/null | strip_ansi)" = "Claude" ] || fail "an empty line should be dropped"
+[ "$("$script" < /dev/null | strip_ansi)" = "Copilot" ] || fail "an empty line should be dropped"
 rm -f "$HA_STATUSLINE_CONFIG"
 
 # All fine at home: a short check mark
@@ -136,12 +137,12 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
 done
 [ -s "$HA_STATUSLINE_CACHE_DIR/states.json" ] || fail "background refresh never wrote the cache"
 
-# A layout with only Claude pieces never touches Home Assistant
+# A layout with only session pieces never touches Home Assistant
 rm -rf "$HA_STATUSLINE_CACHE_DIR"
 printf '{"layout":[{"s":"model"}]}' > "$HA_STATUSLINE_CONFIG"
-[ "$("$script" < /dev/null | strip_ansi)" = "Claude" ] || fail "model-only layout"
+[ "$("$script" < /dev/null | strip_ansi)" = "Copilot" ] || fail "model-only layout"
 sleep 0.5
-[ ! -e "$HA_STATUSLINE_CACHE_DIR/states.json" ] || fail "a Claude-only layout should not refresh"
+[ ! -e "$HA_STATUSLINE_CACHE_DIR/states.json" ] || fail "a session-only layout should not refresh"
 
 # The Supervisor token is only sent to http(s)://supervisor: any other API
 # URL is refused before curl runs
@@ -175,7 +176,7 @@ source "$repo_root/claude-terminal/run.sh"
 HOME="$tmp_dir/home"
 HA_STATUSLINE_BIN="$tmp_dir/bin/ha-statusline"
 export HA_STATUSLINE_SOURCE="$script"
-settings="$HOME/.claude/settings.json"
+settings="$HOME/.copilot/settings.json"
 mkdir -p "$tmp_dir/bin"
 
 # No settings yet: ours is added, with the default layout
@@ -185,14 +186,12 @@ setup_statusline
 [ "$(jq -r '.statusLine.refreshInterval' "$settings")" = 30 ] || fail "refreshInterval not set"
 [ "$(jq -c '.layout' "$HA_STATUSLINE_CONFIG")" = null ] || fail "empty option should mean the default layout"
 
-# Copilot CLI gets the same status line, plus footer.showCustom it needs to draw it
-copilot_settings="$HOME/.copilot/settings.json"
-[ "$(jq -r '.statusLine.command' "$copilot_settings")" = "$HA_STATUSLINE_BIN" ] || fail "Copilot status line not added"
-[ "$(jq -r '.footer.showCustom' "$copilot_settings")" = true ] || fail "Copilot footer.showCustom not turned on"
-[ "$(jq -r 'has("footer")' "$settings")" = false ] || fail "Claude's settings must not get Copilot's footer key"
-jq '.footer.showCustom = false' "$copilot_settings" > "$copilot_settings.new" && mv "$copilot_settings.new" "$copilot_settings"
+# Copilot only draws a custom status line with footer.showCustom on
+[ "$(jq -r '.footer.showCustom' "$settings")" = true ] || fail "footer.showCustom not turned on"
+jq '.footer.showCustom = false' "$settings" > "$settings.new" && mv "$settings.new" "$settings"
 setup_statusline
-[ "$(jq -r '.footer.showCustom' "$copilot_settings")" = false ] || fail "the user's footer.showCustom false must be kept"
+[ "$(jq -r '.footer.showCustom' "$settings")" = false ] || fail "the user's footer.showCustom false must be kept"
+jq '.footer.showCustom = true' "$settings" > "$settings.new" && mv "$settings.new" "$settings"
 
 # A missing option (bashio prints "null") is the default too
 config_statusline=null
@@ -230,7 +229,7 @@ setup_statusline
 
 # A status line the user made (e.g. with /statusline) is never touched
 # Its command may carry a secret, so it never reaches the log.
-user_cmd="$HOME/.claude/statusline.sh --token s3cr3t-value"
+user_cmd="$HOME/.copilot/statusline.sh --token s3cr3t-value"
 jq --arg c "$user_cmd" '.statusLine = {type: "command", command: $c}' "$settings" > "$settings.new" \
     && mv "$settings.new" "$settings"
 config_statusline=''

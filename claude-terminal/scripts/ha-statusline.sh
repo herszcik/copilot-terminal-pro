@@ -1,30 +1,30 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# ha-statusline: a Claude Code status line for Home Assistant.
+# ha-statusline: a GitHub Copilot CLI status line for Home Assistant.
 #
 # Default layout, two short lines (each piece hides itself when there's
 # nothing to say):
-#   Opus 5.5 │ ✍️  63% │ config (main*) │ 5h 62% │ 7d 19% ⟳ Fri 09:00
+#   GPT-6 Luna │ ✍️  63% │ config (main*) │ AIC 0.42
 #   🏠 🚨 Kitchen smoke │ 💾 9d │ 🔋 Door sensor          (or just 🏠 ✓)
 #
 # Pieces, in the order you list them in the add-on's statusline option
 # (--- starts a new line, Label=sensor.x or sensor.x adds an entity,
 # -sensor.car_* leaves matching entities out of the home pieces):
-#   Claude: model context folder duration lines usage tokens
+#   Session: model context folder duration lines usage tokens
 #   Home:   alerts repairs automations backup disk core updates
 #           unavailable battery people weather
 #
-# Claude Code runs this on every update with the session JSON on stdin
-# (https://code.claude.com/docs/en/statusline). It never waits for Home
+# Copilot CLI runs this on every update with the session JSON on stdin (the
+# statusLine setting in ~/.copilot/settings.json). It never waits for Home
 # Assistant: a background refresh summarises /api/states (every 30 s) and the
 # Supervisor's backups, disk and repairs (every 5 min) into a small cache,
 # and drawing the line only reads that cache.
 #
 # Usage:
-#   ha-statusline              the status line (reads Claude's JSON on stdin)
+#   ha-statusline              the status line (reads Copilot's JSON on stdin)
 #   ha-statusline --home       only the home pieces, for your own status line
-#   ha-statusline --preview    the status line with sample Claude data
+#   ha-statusline --preview    the status line with sample session data
 #   ha-statusline --refresh    refresh the cache now and print any error
 #   ha-statusline --segments   the piece names
 #
@@ -44,7 +44,7 @@ STATES="$CACHE_DIR/states.json"
 SYSTEM="$CACHE_DIR/system.json"
 LOCK="$CACHE_DIR/refresh.lock"
 
-CLAUDE_SEGMENTS="model context folder duration lines usage tokens"
+SESSION_SEGMENTS="model context folder duration lines usage tokens"
 HOME_SEGMENTS="alerts repairs automations backup disk core updates unavailable battery people weather"
 DEFAULT_LAYOUT='model context folder usage --- alerts repairs automations backup disk core updates battery'
 # A battery that hasn't reported for a day shows an old level (a parked car,
@@ -221,7 +221,7 @@ refresh() {
     return "$status"
 }
 
-# Claude Code cancels a status line run when the next update comes, so a
+# Copilot may cancel a status line run when the next update comes, so a
 # refresh runs in its own session and outlives it.
 refresh_if_stale() {
     [ "$(file_age "$STATES")" -ge "$TTL" ] || return 0
@@ -272,14 +272,7 @@ render() {
         def clean: tostring | gsub("[\u0000-\u001f\u007f-\u009f]"; "");
         def by_pct($p): if $p >= 90 then red elif $p >= 70 then yellow elif $p >= 50 then orange else green end;
         def k: if . >= 1000 then ((. / 100 | floor) / 10 | tostring) + "k" else (floor | tostring) end;
-        # What is left of a plan limit; the reset time once half is used
-        def limit($label; $w; $fmt):
-            if $w == null or $w.used_percentage == null then empty
-            else ($w.used_percentage | floor) as $u
-              | ($label | white) + " " + ("\(100 - $u)%" | by_pct($u))
-                + (if $w.resets_at and $u >= 50
-                   then " " + ("⟳ " | dim) + ($w.resets_at | strflocaltime($fmt) | white) else "" end)
-            end;
+
         def ago($t): ($now - $t) as $d
             | if $d >= 86400 then "\($d / 86400 | floor)d" elif $d >= 3600 then "\($d / 3600 | floor)h" else "\($d / 60 | floor)m" end;
         def wicon: {sunny: "☀", "clear-night": "🌙", cloudy: "☁", partlycloudy: "⛅", rainy: "🌧",
@@ -287,7 +280,7 @@ render() {
                     "lightning-rainy": "⛈", windy: "💨", "windy-variant": "💨", hail: "🌨"}[.] // "🌡";
 
         def seg:
-          if .s == "model" then ($c.model.display_name // "Claude" | clean | blue)
+          if .s == "model" then ($c.model.display_name // "Copilot" | clean | blue)
           elif .s == "context" then
             # Two spaces: xterm.js gives ✍️ one cell but draws it across two
             # Copilot reports the current context separately from its cumulative total
@@ -307,9 +300,10 @@ render() {
             ($c.cost.total_lines_added // 0) as $a | ($c.cost.total_lines_removed // 0) as $r
             | if $a == 0 and $r == 0 then empty else ("+\($a)" | green) + ("/" | dim) + ("-\($r)" | red) end
           elif .s == "usage" then
-            if ($c.rate_limits.five_hour // $c.rate_limits.seven_day) then
-              limit("5h"; $c.rate_limits.five_hour; "%H:%M"), limit("7d"; $c.rate_limits.seven_day; "%a %H:%M")
-            elif ($c.cost.total_cost_usd // 0) > 0 then ("$" + ($c.cost.total_cost_usd * 100 | round / 100 | tostring)) | green
+            # AI credits this session has used (Copilot shows them as AIC);
+            # older versions only report premium requests
+            if (($c.ai_used.formatted // "") | tostring) != "" then ("AIC " | dim) + ($c.ai_used.formatted | clean | white)
+            elif ($c.cost.total_premium_requests // 0) > 0 then ("PR " | dim) + ($c.cost.total_premium_requests | tostring | white)
             else empty end
           elif .s == "tokens" then
             ($c.context_window.total_input_tokens // 0) as $i | ($c.context_window.total_output_tokens // 0) as $o
@@ -363,7 +357,7 @@ render() {
             elif $text == "" then "🏠 ✓" | dim
             else ("🏠" | dim) + " " + $text end
           elif $text == "" then empty
-          else $text end' 2>/dev/null || printf 'Claude\n'
+          else $text end' 2>/dev/null || printf 'Copilot\n'
 }
 
 case "${1:-}" in
@@ -373,7 +367,7 @@ case "${1:-}" in
         ;;
     --segments)
         # shellcheck disable=SC2086
-        printf '%s\n' $CLAUDE_SEGMENTS $HOME_SEGMENTS
+        printf '%s\n' $SESSION_SEGMENTS $HOME_SEGMENTS
         exit 0
         ;;
     --home)
@@ -381,11 +375,10 @@ case "${1:-}" in
             '[.[] | select(.s == "entity" or (.s as $s | $home | split(" ") | index($s)))]')"
         ;;
     --preview)
-        render "$(jq -nc --arg d "$PWD" '{model: {display_name: "Opus 5.5"}, workspace: {current_dir: $d},
-            context_window: {used_percentage: 37, total_input_tokens: 74200, total_output_tokens: 3100},
-            cost: {total_duration_ms: 4320000, total_lines_added: 120, total_lines_removed: 30},
-            rate_limits: {five_hour: {used_percentage: 38, resets_at: (now + 7200 | floor)},
-                          seven_day: {used_percentage: 19, resets_at: (now + 300000 | floor)}}}')" "$(layout)"
+        render "$(jq -nc --arg d "$PWD" '{model: {display_name: "GPT-6 Luna"}, workspace: {current_dir: $d},
+            context_window: {current_context_used_percentage: 37, total_input_tokens: 74200, total_output_tokens: 3100},
+            cost: {total_duration_ms: 4320000, total_lines_added: 120, total_lines_removed: 30, total_premium_requests: 3},
+            ai_used: {formatted: "0.42"}}')" "$(layout)"
         ;;
     -h|--help)
         sed -n '3,34p' "$0" | sed 's/^# \{0,1\}//'

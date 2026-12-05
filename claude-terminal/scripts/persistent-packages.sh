@@ -1,7 +1,7 @@
 #!/usr/bin/with-contenv bashio
 # shellcheck shell=bash
 
-# Persistent Package Manager for Claude Terminal
+# Persistent Package Manager for Copilot Terminal Pro
 # Installs packages to /data (persistent storage) instead of ephemeral container
 
 set -e

@@ -1,88 +1,74 @@
 #!/bin/bash
-# login-url-watcher - background loop that spots Claude Code's OAuth login URL
-# in the 'claude' tmux session and posts it as a clickable Home Assistant
+# login-url-watcher - background loop that spots GitHub Copilot's device login
+# code in the 'copilot' tmux session and posts it as a Home Assistant
 # persistent notification, then dismisses it once login succeeds.
 #
-# Why: the login URL is long and wraps across lines, so clicking it in the
-# terminal opens a truncated link, and selecting it on a phone is awkward. A
-# notification also reaches the Companion app. The authorization code the
-# browser shows afterwards still has to be pasted into the terminal: the
-# container's localhost callback can't be reached from the browser.
+# Why: the browser login can't work in the container (it waits for a callback
+# on the container's localhost), so Copilot is logged in with a device code:
+# open github.com/login/device and type the code. A notification puts both on
+# the phone, including the Companion app, without reading them off the
+# terminal.
 #
-# Adapted from heytcass/home-assistant-addons (2.5.2/2.5.3, contributed by
-# @heman22union). Started once from run.sh; cheap when idle, since it only
-# polls a local tmux pane.
+# Adapted from Claude Terminal Pro's login URL watcher (itself from
+# heytcass/home-assistant-addons 2.5.2/2.5.3, contributed by @heman22union).
+# Started once from run.sh; cheap when idle, since it only polls a local
+# tmux pane.
 
 # The Supervisor names each installed add-on's container after its repository
-# hash and slug, so an ID built from it lets two copies of this add-on (e.g.
-# Claude Terminal Pro and this fork) run side by side without dismissing or
-# replacing each other's login link.
+# hash and slug, so an ID built from it lets two copies of this add-on run side
+# by side without dismissing or replacing each other's notification.
 default_notification_id() {
     local host="${1//[^A-Za-z0-9]/_}"
-    echo "claude_login_url${host:+_$host}"
+    echo "copilot_login${host:+_$host}"
 }
 
 NOTIFICATION_ID="${LOGIN_WATCHER_NOTIFICATION_ID:-$(default_notification_id "${HOSTNAME:-}")}"
 POLL_INTERVAL="${LOGIN_WATCHER_POLL_INTERVAL:-3}"
 SUPERVISOR_URL="${LOGIN_WATCHER_SUPERVISOR_URL:-http://supervisor}"
+COPILOT_CONFIG="${LOGIN_WATCHER_COPILOT_CONFIG:-$HOME/.copilot/config.json}"
+# GitHub device codes expire after 15 minutes
+CODE_LIFETIME="${LOGIN_WATCHER_CODE_LIFETIME:-900}"
 
-# Rebuild the URL from the pane. Claude hard-wraps it with real line breaks
-# (which capture-pane -J does not rejoin) and may indent it or draw a border
-# round it, so join following rows that contain only a URL fragment.
-# Only a complete OAuth authorize link counts:
-# Remote Control session links and doc links are also claude.ai URLs.
-extract_url() {
-    tmux capture-pane -p -J -t claude -S -500 2>/dev/null | awk '
-        function strip_border(line) {
-            sub(/^[[:space:]]*(│[[:space:]]*)?/, "", line)
-            sub(/[[:space:]]*(│[[:space:]]*)?$/, "", line)
-            return line
-        }
-        match($0, /https:\/\/(claude\.(com|ai)|console\.anthropic\.com|platform\.claude\.com)\/([A-Za-z0-9_-]+\/)*oauth\/authorize\?[A-Za-z0-9._~:\/?@!$&*+,;=%-]*/) {
+# The newest device login on the pane, as "<url> <code>", e.g.
+# "https://github.com/login/device 2810-97EF". Copilot prints both on one
+# line ("visit <url> and enter code <code>"); the code may also follow on one
+# of the next lines when the line wraps or the UI draws it in a box.
+extract_login() {
+    tmux capture-pane -p -J -t copilot -S -500 2>/dev/null | awk '
+        match($0, /https:\/\/[A-Za-z0-9.-]+\/login\/device/) {
             url = substr($0, RSTART, RLENGTH)
-            tail = strip_border(substr($0, RSTART + RLENGTH))
-            truncated = (tail ~ /^…/)
-            collecting = (tail == "")
+            rest = substr($0, RSTART + RLENGTH)
+            pending = 4
+            code = ""
+            if (match(rest, /[0-9A-Z]{4}-[0-9A-Z]{4}/)) {
+                code = substr(rest, RSTART, RLENGTH); pending = 0
+                found = url " " code
+            }
             next
         }
-        collecting {
-            chunk = strip_border($0)
-            if (chunk ~ /^[A-Za-z0-9._~:\/?@!$&*+,;=%-]+$/ && chunk !~ /:\/\// && url !~ /\.\.\.$/) {
-                url = url chunk
-            } else {
-                if (chunk ~ /^[A-Za-z0-9._~:\/?@!$&*+,;=%-]*…$/) truncated = 1
-                collecting = 0
+        pending > 0 {
+            pending--
+            if (match($0, /[0-9A-Z]{4}-[0-9A-Z]{4}/)) {
+                found = url " " substr($0, RSTART, RLENGTH); pending = 0
             }
         }
-        END {
-            if (!truncated && url !~ /(\.\.\.|%[0-9A-Fa-f]?|[?&=])$/) {
-                query = substr(url, index(url, "?") + 1)
-                count = split(query, params, "&")
-                for (i = 1; i <= count; i++) {
-                    if (params[i] ~ /^redirect_uri=.+/) redirect = 1
-                    if (params[i] ~ /^code_challenge=.+/) challenge = 1
-                    if (params[i] ~ /^state=.+/) state = 1
-                }
-                if (redirect && challenge && state) print url
-            }
-        }
+        END { if (found != "") print found }
     '
 }
 
+# config.json is JSON with // comment lines; a login adds the account there
+# (there is no system keyring in the container)
 is_logged_in() {
-    local cred="$HOME/.claude/.credentials.json"
-    [ -f "$cred" ] || return 1
-    local expires_at
-    expires_at=$(jq -r '.claudeAiOauth.expiresAt // empty' "$cred" 2>/dev/null)
-    [ -n "$expires_at" ] && [ "$expires_at" -gt "$(($(date +%s) * 1000))" ] 2>/dev/null
+    [ -f "$COPILOT_CONFIG" ] || return 1
+    sed '/^[[:space:]]*\/\//d' "$COPILOT_CONFIG" 2>/dev/null \
+        | jq -e '((.loggedInUsers // []) | length > 0) or (.lastLoggedInUser != null)' >/dev/null 2>&1
 }
 
-# Changes whenever the saved login does: a new login or a token refresh.
-# A checksum, so the tokens themselves are never read into the script.
-credentials_stamp() {
-    local cred="$HOME/.claude/.credentials.json"
-    if [ -f "$cred" ]; then
-        cksum < "$cred" 2>/dev/null
+# Changes whenever config.json does. A checksum, so tokens stored there are
+# never read into the script.
+login_stamp() {
+    if [ -f "$COPILOT_CONFIG" ]; then
+        cksum < "$COPILOT_CONFIG" 2>/dev/null
     else
         echo none
     fi
@@ -98,10 +84,10 @@ call_service() {
 }
 
 notify() {
-    local url="$1"
-    call_service create "$(jq -n --arg url "$url" --arg id "$NOTIFICATION_ID" '{
-        title: "Claude Code login",
-        message: ("[Click here to authorize Claude Code](" + $url + ")\n\nThen paste the code it shows into the Claude + Copilot Terminal terminal.\n\nIf the link does not open, copy it instead:\n" + $url),
+    local url="$1" code="$2"
+    call_service create "$(jq -n --arg url "$url" --arg code "$code" --arg id "$NOTIFICATION_ID" '{
+        title: "GitHub Copilot login",
+        message: ("Open [" + ($url | sub("^https://"; "")) + "](" + $url + ") and enter this code:\n\n**" + $code + "**\n\nThe code works for 15 minutes. Then come back to Copilot Terminal Pro: Copilot continues by itself."),
         notification_id: $id
     }')"
 }
@@ -111,34 +97,41 @@ dismiss() {
 }
 
 main() {
-    # A login URL's state/PKCE challenge belongs to the claude process that
-    # printed it, and HA notifications outlive the add-on, so one left over
-    # from a previous container would point at a process that no longer
-    # exists. Clear it before publishing current ones.
+    # A code belongs to the copilot process that printed it, and HA
+    # notifications outlive the add-on, so one left over from a previous
+    # container is useless. Clear it before publishing current ones.
     dismiss
 
-    # Every URL already posted. Never cleared: a used URL stays in
-    # scrollback and must not be posted again. A new login always prints a
-    # new URL (fresh state), so it is still posted.
+    # Every code already posted. Never cleared: a used code stays in
+    # scrollback and must not be posted again. Each login prints a new code.
     #
-    # Links are looked for while logged in too: /login to switch account or
-    # renew a login prints one while the old login is still valid. The
-    # notification goes once the saved login has changed and is valid.
-    local posted=" " notified=0 url stamp=""
+    # Codes are looked for while logged in too: /login to switch account
+    # prints one. The notification goes once config.json has changed and
+    # holds a login, or when the code expires.
+    local posted=" " notified=0 login url code stamp="" posted_at=0
     while true; do
-        if tmux has-session -t claude 2>/dev/null; then
-            if [ "$notified" = "1" ] && [ "$(credentials_stamp)" != "$stamp" ] && is_logged_in; then
-                dismiss
-                notified=0
-                echo "Login complete; notification dismissed"
+        if tmux has-session -t copilot 2>/dev/null; then
+            if [ "$notified" = "1" ]; then
+                if [ "$(login_stamp)" != "$stamp" ] && is_logged_in; then
+                    dismiss
+                    notified=0
+                    echo "Login complete; notification dismissed"
+                elif [ $(($(date +%s) - posted_at)) -ge "$CODE_LIFETIME" ]; then
+                    dismiss
+                    notified=0
+                    echo "Login code expired; notification dismissed"
+                fi
             fi
-            url=$(extract_url)
-            if [ -n "$url" ] && [[ "$posted" != *" $url "* ]]; then
-                notify "$url"
-                posted="$posted$url "
+            login=$(extract_login)
+            if [ -n "$login" ] && [[ "$posted" != *" $login "* ]]; then
+                url="${login% *}"
+                code="${login##* }"
+                notify "$url" "$code"
+                posted="$posted$login "
                 notified=1
-                stamp=$(credentials_stamp)
-                echo "Login link posted as a Home Assistant notification"
+                posted_at=$(date +%s)
+                stamp=$(login_stamp)
+                echo "Login code posted as a Home Assistant notification"
             fi
         fi
         sleep "$POLL_INTERVAL"
