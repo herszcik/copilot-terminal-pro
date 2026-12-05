@@ -679,8 +679,8 @@ setup_copilot_instructions() {
 }
 
 # Personal skills for Copilot (~/.copilot/skills), e.g. how to install
-# packages that survive a restart. Each is copied once; a skill the user
-# changed or removed afterwards is left as it is.
+# packages that survive a restart. A skill is copied only when it is missing,
+# so the user's changes to it are kept.
 setup_copilot_skills() {
     local source_dir="${COPILOT_SKILLS_SOURCE:-/opt/copilot/skills}"
     local target_dir="$HOME/.copilot/skills"

@@ -1,5 +1,57 @@
 # Changelog
 
+## 3.0.0
+
+### ✨ New Feature - Copilot Terminal Pro (Breaking: New Add-on)
+- **The add-on is now Copilot Terminal Pro**, a terminal for GitHub Copilot CLI only. It is listed as **Copilot Terminal Pro**, shown in the sidebar as **Copilot Terminal**, and comes from the repository `https://github.com/herszcik/copilot-terminal-pro` (renamed from `claude-code-ha-plus-copilot`). Unofficial: not affiliated with GitHub
+- **Breaking: new slug `copilot_terminal_pro`**: Home Assistant treats it as a new add-on with its own empty `/data`, not as an update of Claude + Copilot Terminal. Install it, log in to Copilot again and copy your options across (Configuration → ⋮ → Edit in YAML), renaming them as below. Packages installed with `persist-install` need installing again (or listing in the options)
+  - `auto_launch_claude` → `auto_launch`
+  - `dangerously_skip_permissions` → `allow_all`
+  - Removed: `claude_code_oauth_token`, `enable_remote_control` (Remote Control was a Claude feature), `claude_extra_args`, `use_persistent_claude`, `auto_update_claude_on_start`, `default_assistant`
+- **2.6.3 stays available** on the `claude-plus-copilot` branch of the repository for anyone who still needs Claude Code
+- It can still be installed next to Claude Terminal Pro: different slug, name, sidebar entry and login notification
+
+### 🛠️ Improvement - Claude Code Removed
+- **No Claude Code in the image**: no Claude binary, persistent Claude install (`/data/npm`), auth helper, `~/.claude*` settings, `ANTHROPIC_*` variables, AVX check or trust record for `/data/uploads`. The image is smaller
+- **Every panel feature works with Copilot**: file paste, drop and 📎 upload to `/data/uploads` (Copilot starts with `--add-dir /data/uploads`), voice input, the Files sidebar and Changes tab (checkpoints are now named "(Copilot Terminal Pro)"), copy and paste, the phone key bar and tmux windows. The tmux session is now called `copilot`
+- **Allow All**: `allow_all` runs Copilot with `--allow-all`, which covers tools, paths and URLs
+
+### ✨ New Feature - Device Code Login with a Notification
+- **Copilot's login code is posted as a Home Assistant notification**: the browser login can't work in the container (it waits for a callback on the container's localhost), so Copilot logs in with a device code. When Copilot prints "visit https://github.com/login/device and enter code XXXX-XXXX", the add-on posts the link and the code as a "GitHub Copilot login" notification, including in the Companion app
+  - It disappears once the login is saved, or after 15 minutes when the code expires. A stale one is cleared at startup
+  - The notification ID includes the container hostname, so two installed copies don't clear each other's notification
+  - Not started when `copilot_github_token` is set
+
+### ✨ New Feature - New Session Picker
+- **`copilot-session-picker` replaces the Claude picker**: new session, continue (`--continue`), resume (`--resume`), custom command, Copilot login (`copilot login --device-code`), GitHub CLI login, Update Copilot CLI (`copilot update`), bash shell and exit
+  - Options 1 to 4 add `--add-dir /data/uploads`, `--allow-all` with `allow_all`, and `copilot_extra_args`
+  - The update option is only shown with `copilot_auto_update` on
+  - On a narrow screen, such as a phone, it shows short labels
+
+### ✨ New Feature - `copilot_auto_update` Option
+- **Choose whether Copilot updates itself**: on by default, Copilot downloads newer versions into `/data/.cache/copilot` (left out of backups). Off sets `COPILOT_AUTO_UPDATE=false`, so Copilot stays on the version in the image and the picker's update option is hidden
+
+### 🛠️ Improvement - Home Assistant Plugin in Copilot
+- **The bundled homeassistant-config plugin is installed into Copilot**: it is a Claude Code plugin, which Copilot CLI installs and runs (`copilot plugin marketplace add`, `copilot plugin install homeassistant-config@claude-homeassistant-plugins`), still without network access. Copilot loads it live from `/opt/claude-plugins`, so add-on updates bring new plugin versions
+  - It gives Copilot current Home Assistant syntax, the `ha-check`, `ha-upgrade` and `ha-find-duplicates` skills, and a check of every YAML file Copilot writes: a broken file is reported back to Copilot, which fixes it
+  - The image pins `v2.1.4-copilot.1` of the herszcik fork of the plugin, which adds a fix so the check also sees Copilot's `apply_patch` edits. The fix has been sent upstream as ESJavadex/claude-homeassistant-plugins#12
+  - The `home_assistant_plugin` option enables or disables it. A choice made with `/plugin` in Copilot is kept: the add-on only acts when the option changes
+
+### 🛠️ Improvement - Status Line Shows AI Credits
+- **The `usage` piece shows the AI credits a session has used** (`AIC 0.42`), or premium requests (`PR 3`) on older Copilot versions. `duration`, `lines` and `tokens` now show Copilot's session data
+- Removed the Claude-only pieces of `usage`: the 5-hour and 7-day plan limits and the session cost
+- The status line is set only in `~/.copilot/settings.json`, with the same rules as before
+
+### 🛠️ Improvement - Package Skill for Copilot
+- **The `persistent-package-manager` skill is now a personal Copilot skill** in `~/.copilot/skills`, copied when it's missing, so your changes are kept. The Claude slash commands `/install`, `/install-python` and `/list-packages` are gone; the skill covers them
+- Copilot's personal instructions (`~/.copilot/copilot-instructions.md`) now name the add-on Copilot Terminal Pro. A file from 2.6.x with the old marker line is still refreshed
+
+### 🔧 Technical - Health Check
+- **The health check now checks Copilot and GitHub**: whether the Copilot CLI runs, and whether github.com, ghcr.io and api.githubcopilot.com can be reached. A Copilot that fails to install now fails the image build instead of being skipped
+
+### 📚 Documentation
+- README, DOCS, IMAGE_PASTE and PERSISTENT_PACKAGES rewritten for Copilot, including a "Coming From 2.6.x" section with the renamed options, a new "Logging In" section for the device code, and updated troubleshooting
+
 ## 2.6.3
 
 ### ✨ New Feature - Status Line in Copilot

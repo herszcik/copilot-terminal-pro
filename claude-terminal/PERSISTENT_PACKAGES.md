@@ -99,7 +99,7 @@ You can configure packages to install automatically every time the add-on starts
 
 ### Via Home Assistant UI
 
-1. Go to **Settings** → **Add-ons** → **Claude Terminal**
+1. Go to **Settings** → **Add-ons** → **Copilot Terminal Pro**
 2. Click **Configuration** tab
 3. Add your packages:
 
@@ -119,27 +119,38 @@ persistent_pip_packages:
 
 4. **Save** and **Restart** the add-on
 
-### Via config file (Advanced)
+### Via YAML (Advanced)
 
-Edit `/config/claude-terminal/options.json`:
+In the **Configuration** tab, open the menu (⋮) and choose **Edit in YAML**:
 
-```json
-{
-  "auto_launch_claude": true,
-  "persistent_apk_packages": [
-    "python3",
-    "py3-pip",
-    "git",
-    "vim",
-    "htop"
-  ],
-  "persistent_pip_packages": [
-    "homeassistant-cli",
-    "requests",
-    "pyyaml"
-  ]
-}
+```yaml
+auto_launch: true
+persistent_apk_packages:
+  - python3
+  - py3-pip
+  - git
+  - vim
+  - htop
+persistent_pip_packages:
+  - homeassistant-cli
+  - requests
+  - pyyaml
 ```
+
+The Supervisor stores these options for the add-on and passes them to it on
+every start; there is no options file in `/config` to edit.
+
+---
+
+## 🤖 Asking Copilot to Install Something
+
+You don't need to remember `persist-install`: ask Copilot ("install ripgrep",
+"I need pandas") and it uses `persist-install` for you. Two things tell it to:
+
+- Its personal instructions, `~/.copilot/copilot-instructions.md`, which the
+  add-on keeps up to date
+- The `persistent-package-manager` skill in `~/.copilot/skills`, copied there
+  by the add-on when it's missing
 
 ---
 
@@ -380,7 +391,7 @@ du -sh /data/packages/*
 
 If you encounter issues:
 
-1. Check the add-on logs: **Settings** → **Add-ons** → **Claude Terminal** → **Log**
+1. Check the add-on logs: **Settings** → **Add-ons** → **Copilot Terminal Pro** → **Log**
 2. Run `persist-install --list` to verify installations
 3. Report issues on GitHub with log output
 4. Include your package list and error messages

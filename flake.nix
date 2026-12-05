@@ -34,7 +34,7 @@
           shellHook = ''
             echo "🏠 Home Assistant Add-on Development Environment"
             echo "Available commands:"
-            echo "  build-addon     - Build the Claude Terminal add-on"
+            echo "  build-addon     - Build the Copilot Terminal Pro add-on"
             echo "  run-addon       - Run the add-on locally"  
             echo "  validate-addon  - Validate add-on structure"
             echo "  lint-dockerfile - Lint the Dockerfile"
@@ -43,8 +43,8 @@
             echo "To get started: build-addon"
             
             # Create convenience aliases
-            alias build-addon='podman build -t local/claude-terminal ./claude-terminal'
-            alias run-addon='podman run -p 7680:7680 -p 7681:7681 -e DEV_DIRECT_ACCESS=1 -v $(pwd)/config:/config local/claude-terminal'
+            alias build-addon='podman build -t local/copilot-terminal-pro ./claude-terminal'
+            alias run-addon='podman run -p 7680:7680 -p 7681:7681 -e DEV_DIRECT_ACCESS=1 -v $(pwd)/config:/config local/copilot-terminal-pro'
             alias validate-addon='echo "Note: Home Assistant builder validation requires HA OS environment"'
             alias lint-dockerfile='hadolint ./claude-terminal/Dockerfile'
             alias test-endpoint='curl -X GET http://localhost:7681/ || echo "Add-on not running. Use: run-addon"'
