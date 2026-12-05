@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.6.2
+
+### 🛠️ Improvement - New Name in the Panel
+- **The panel header and browser tab now say "Claude + Copilot Terminal"** instead of "Claude Terminal Pro", matching the add-on's name and sidebar entry since 2.6.1
+
 ## 2.6.1
 
 ### 🛠️ Improvement - Runs Next to Claude Terminal Pro

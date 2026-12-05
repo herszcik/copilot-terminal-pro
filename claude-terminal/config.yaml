@@ -1,7 +1,7 @@
 ---
 name: "Claude + Copilot Terminal"
 description: "Terminal for Anthropic's Claude Code CLI and GitHub Copilot CLI with persistent auth, package management, and image paste support. Fork of ESJavadex/claude-code-ha; can be installed next to Claude Terminal Pro"
-version: "2.6.1"
+version: "2.6.2"
 slug: "claude_terminal_pro"
 init: false
 
